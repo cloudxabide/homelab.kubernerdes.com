@@ -62,13 +62,29 @@ else
 fi
 
 # 4. Verify with the system trust store. Any HTTP status is fine (the UI may
-#    still be starting); only a TLS failure keeps us waiting.
-waited=0
-until curl -s -o /dev/null "https://${OBS_HOSTNAME}/"; do
-  if (( waited >= 300 )); then
-    echo "ERROR: https://${OBS_HOSTNAME} still not trusted after 300s" >&2
-    exit 1
+#    still be starting). Keep waiting on connection or TLS failures, but say
+#    which one it is: an unreachable VIP (e.g. Harvester LB with no address)
+#    is not a certificate problem. The secret and ingress are already in
+#    place, so a failed check warns instead of aborting the caller (21 would
+#    otherwise exit before printing the URL and admin password).
+OBS_CERT_WAIT="${OBS_CERT_WAIT:-600}"
+waited=0 rc=0
+while :; do
+  rc=0
+  curl -s --max-time 10 -o /dev/null "https://${OBS_HOSTNAME}/" || rc=$?
+  (( rc == 0 )) && break
+  case ${rc} in
+    6)        why="DNS lookup failed for ${OBS_HOSTNAME}" ;;
+    7|28)     why="can't connect to ${OBS_HOSTNAME} ($(dig +short "${OBS_HOSTNAME}" 2>/dev/null | head -1)) — VIP/load balancer not answering yet" ;;
+    35|51|60) why="TLS handshake/certificate not trusted yet" ;;
+    *)        why="curl exit ${rc}" ;;
+  esac
+  if (( waited >= OBS_CERT_WAIT )); then
+    echo "WARN: https://${OBS_HOSTNAME} not verified after ${OBS_CERT_WAIT}s: ${why}" >&2
+    echo "      Cert and ingress are configured; re-check with: curl -sI https://${OBS_HOSTNAME}/" >&2
+    exit 0
   fi
+  (( waited % 60 == 0 )) && echo "    waiting (${waited}s/${OBS_CERT_WAIT}s): ${why}"
   sleep 5; waited=$((waited + 5))
 done
 echo "    https://${OBS_HOSTNAME} serving a trusted certificate — ok"

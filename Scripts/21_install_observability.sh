@@ -21,9 +21,13 @@ set -euo pipefail
 #     -n suse-observability --reuse-values \
 #     --set-literal stackstate.authentication.adminPassword="${HASH}"
 #
-# OBS_LOCATION does not change this script: the observability cluster is
-# provisioned by Rancher (Harvester node driver for onprem, Amazon EC2 node
-# driver for aws) and its kubeconfig always comes through Rancher.
+# The observability cluster is provisioned by Rancher (Harvester node driver
+# for onprem, Amazon EC2 node driver for aws) and its kubeconfig always comes
+# through Rancher. With OBS_LOCATION=onprem this script also creates the
+# Harvester IP pool + load balancer that answers on OBS_VIP (the address
+# OBS_HOSTNAME resolves to); it needs KUBECONFIG_HARVESTER for that. Override
+# OBS_VM_NAMESPACE / OBS_VM_LABEL_KEY / OBS_VM_LABEL_VALUE if the VMs live
+# elsewhere or carry different labels.
 #
 # Reference:
 #   https://docs.stackstate.com/
@@ -87,6 +91,95 @@ chmod 664 "${KUBECONFIG_OBS}"
 export KUBECONFIG="${KUBECONFIG_OBS}"
 echo "==> Observability cluster nodes:"
 kubectl get nodes
+
+# ---------------------------------------------------------------------------
+# Harvester IP pool + load balancer for OBS_VIP (onprem only)
+# OBS_HOSTNAME resolves to OBS_VIP; nothing in the guest cluster announces
+# it, so Harvester's LB fronts the observability VMs (same pattern as
+# lb-rancher in 08_create_rancher_vms.sh). Every node is
+# control-plane+etcd+worker, so one LB carries ingress and API ports.
+# ---------------------------------------------------------------------------
+if [[ "${OBS_LOCATION}" == "onprem" ]]; then
+  OBS_VM_NAMESPACE="${OBS_VM_NAMESPACE:-vms-observability}"
+  OBS_VM_LABEL_KEY="${OBS_VM_LABEL_KEY:-guestcluster.harvesterhci.io/name}"
+  OBS_VM_LABEL_VALUE="${OBS_VM_LABEL_VALUE:-${OBS_RANCHER_CLUSTER_NAME}}"
+  OBS_IPPOOL_NAME="ippool-observability"
+  OBS_LB_NAME="lb-observability"
+  HK=(kubectl --kubeconfig "${KUBECONFIG_HARVESTER}" --context local)
+
+  if ! "${HK[@]}" get namespace "${OBS_VM_NAMESPACE}" &>/dev/null; then
+    echo "ERROR: can't reach Harvester via ${KUBECONFIG_HARVESTER}, or namespace" >&2
+    echo "       ${OBS_VM_NAMESPACE} doesn't exist (set OBS_VM_NAMESPACE)." >&2
+    exit 1
+  fi
+
+  echo "==> Harvester IP pool ${OBS_IPPOOL_NAME} (${OBS_VIP}) and load balancer ${OBS_LB_NAME}"
+  "${HK[@]}" apply -f - <<EOF
+apiVersion: loadbalancer.harvesterhci.io/v1beta1
+kind: IPPool
+metadata:
+  name: ${OBS_IPPOOL_NAME}
+spec:
+  ranges:
+    - subnet: ${SUBNET_CIDR}
+      gateway: ${GATEWAY}
+      rangeStart: ${OBS_VIP}
+      rangeEnd: ${OBS_VIP}
+  selector: {}
+EOF
+
+  "${HK[@]}" apply -f - <<EOF
+apiVersion: loadbalancer.harvesterhci.io/v1beta1
+kind: LoadBalancer
+metadata:
+  name: ${OBS_LB_NAME}
+  namespace: ${OBS_VM_NAMESPACE}
+spec:
+  workloadType: vm
+  ipam: pool
+  ipPool: ${OBS_IPPOOL_NAME}
+  backendServerSelector:
+    ${OBS_VM_LABEL_KEY}:
+      - ${OBS_VM_LABEL_VALUE}
+  healthCheck:
+    port: 9345
+    periodSeconds: 5
+    timeoutSeconds: 3
+    successThreshold: 1
+    failureThreshold: 3
+  listeners:
+    - name: http
+      port: 80
+      backendPort: 80
+      protocol: TCP
+    - name: https
+      port: 443
+      backendPort: 443
+      protocol: TCP
+    - name: k8s-api
+      port: 6443
+      backendPort: 6443
+      protocol: TCP
+    - name: rke2-services
+      port: 9345
+      backendPort: 9345
+      protocol: TCP
+EOF
+
+  # An LB with no matching backends still gets an address, so check both.
+  LB_ADDR="" LB_BACKENDS=""
+  for _ in $(seq 1 24); do
+    LB_ADDR=$("${HK[@]}" get loadbalancer "${OBS_LB_NAME}" -n "${OBS_VM_NAMESPACE}" -o jsonpath='{.status.address}' 2>/dev/null || true)
+    LB_BACKENDS=$("${HK[@]}" get loadbalancer "${OBS_LB_NAME}" -n "${OBS_VM_NAMESPACE}" -o jsonpath='{.status.backendServers}' 2>/dev/null || true)
+    [[ -n "${LB_ADDR}" && -n "${LB_BACKENDS}" && "${LB_BACKENDS}" != "[]" ]] && break
+    sleep 5
+  done
+  echo "    address=${LB_ADDR:-<none>} backends=${LB_BACKENDS:-<none>}"
+  if [[ -z "${LB_BACKENDS}" || "${LB_BACKENDS}" == "[]" ]]; then
+    echo "WARN: ${OBS_LB_NAME} has no backends — no VM in ${OBS_VM_NAMESPACE} carries" >&2
+    echo "      ${OBS_VM_LABEL_KEY}=${OBS_VM_LABEL_VALUE}. Set OBS_VM_LABEL_KEY/VALUE and re-run." >&2
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # cert-manager (required by Observability)
