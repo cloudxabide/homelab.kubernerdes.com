@@ -88,7 +88,13 @@ Services in use (DHCP, DNS, IPS, VPN, …): ________
 
 ## Cisco SG300-28: core switch (L2 managed)
 
-`10.10.12.2` · `cisco-sg300-28.homelab.kubernerdes.com` · firmware: ________
+`10.10.12.2` · `cisco-sg300-28.homelab.kubernerdes.com` · firmware: 1.4.2.4 (boot 1.3.5.06) · hardware SG300-28 V05
+
+Management (switch runs in Layer 3 mode, so it has more than one IP interface):
+- `192.168.0.3`: web UI, used to manage it from the home LAN.
+- `10.10.12.2/22` on **VLAN 12** (moved off VLAN 1 on 2026-12-01; on VLAN 1 nothing in the lab could reach it).
+- SNMP v2c read-only, limited to LibreNMS (10.10.12.12) as management station.
+- Layer 3 mode routes between its interfaces: a host using 10.10.12.2 as its gateway could reach 192.168.0.0/22 without going through the Sophos.
 
 GE25–28 are combo ports (RJ45 or SFP). LAG membership: GE9+10, GE14+15 and GE18+19 show as LAG members. The VLANs on the LAGs themselves (LAG1…LAG8 rows) are not recorded yet.
 
