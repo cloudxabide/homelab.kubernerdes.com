@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN homelab.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026120101 ; Serial
+            2026120102 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -14,7 +14,7 @@ $ORIGIN homelab.kubernerdes.com.
 sophos-xgs88 	IN 	A	10.10.12.1
 firewall 	IN	CNAME	sophos-xgs88.homelab.kubernerdes.com.
 gateway		IN	CNAME	sophos-xgs88.homelab.kubernerdes.com.
-;cisco-sg300-28	IN 	A	10.10.12.2 # Moved Internal to reduce risk
+cisco-sg300-28	IN 	A	10.10.12.2 
 mikrotik-switch	IN 	A	10.10.12.3
 truenas		 IN 	A	10.10.12.7
 
@@ -40,6 +40,8 @@ nuc-06-kvm	IN	A	10.10.12.116
 ; These are the Host Address - define VIP elsewhere
 nuc-00-03	IN	A	10.10.12.93
 
+; Workstations
+vision		IN	A	10.10.12.246
 blackmesa	IN	A	10.10.12.247
 wall-e		IN 	A	10.10.12.248
 wheatley-wifi	IN 	A	10.10.12.249
