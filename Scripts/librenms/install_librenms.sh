@@ -215,8 +215,15 @@ setenv DB_DATABASE librenms
 setenv DB_USERNAME librenms
 setenv DB_PASSWORD "$DB_PASS"
 setenv APP_URL "http://$FQDN"
+# composer's post-install writes INSTALL=true to .env when config.php is
+# missing (LibreNMS/Util/EnvHelper.php), which sends the UI to the web
+# installer. This script does the installer's work, so drop it. The installer would
+# also copy config.php.default -> config.php, which SELinux blocks httpd
+# from doing ("Could not write config.php"), so do that here too.
+sed -i '/^INSTALL=/d' "$ENV"
 chown librenms:librenms "$ENV"; chmod 660 "$ENV"
 restorecon -F "$ENV"
+[ -f "$LIBRENMS_DIR/config.php" ] || su - librenms -c "cp $LIBRENMS_DIR/config.php.default $LIBRENMS_DIR/config.php"
 
 su - librenms -c "lnms migrate --force --seed --no-interaction"
 # fping lives in /usr/sbin on SLES; LibreNMS searches /usr/sbin itself
