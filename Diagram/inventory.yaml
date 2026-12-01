@@ -167,6 +167,7 @@ nuc00:
   vms:
     - {icon: suse, name: "nuc-00-01", ip: ".8",  note: "infra VM · SLES VM"}
     - {icon: glyph-shield, name: "nuc-00-02", ip: ".9",  note: "bastion host · SLES VM"}
+    - {icon: glyph-nic, name: "librenms",  ip: ".12", note: "LibreNMS (SNMP monitoring) · SLES 16 VM"}
     - {icon: glyph-gpu, name: "litellm",   ip: ".13", note: "LiteLLM proxy · SL-Micro VM "}
     - {icon: tailscale, name: "ts-onprem", ip: ".14", note: "Tailscale subnet router ⇄ AWS"}
     - {icon: suse, name: "harbor", ip: ".15",  note: "Harbor Registry · SL-Micro VM"}
