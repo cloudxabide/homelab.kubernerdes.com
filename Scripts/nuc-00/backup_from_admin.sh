@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -uo pipefail   # no -e: one failed path must not stop the rest; failures are reported at the end
 
 # backup_from_admin.sh — Pull config that's been edited live on nuc-00 back
 # into this repo's Files/nuc-00/ mirror tree.
@@ -7,100 +7,105 @@ set -euo pipefail
 # Files/nuc-00/ mirrors nuc-00's filesystem 1:1 (Files/nuc-00/etc/named.conf
 # -> /etc/named.conf on nuc-00, etc). post_install_infra.sh only pushes that
 # tree OUT to nuc-00 — nothing pulls edits back. Run this from your local
-# checkout after editing files directly on nuc-00 (e.g. the iPXE menu under
-# /srv/www/htdocs/harvester/harvester) so those edits land in git instead of
-# only living on the live host.
+# checkout after editing files directly on nuc-00.
 #
 # Usage:
-#   Scripts/nuc-00/backup_from_admin.sh [relative/path/under/Files/nuc-00]
+#   Scripts/nuc-00/backup_from_admin.sh [relative/path/under/Files/nuc-00 ...]
 #
-# With no argument, backs up every path already tracked in git under
-# Files/nuc-00/. Top-level roots (etc/, srv/, var/) are NEVER synced as whole
-# directories — that would pull the entire live /etc, /srv, /var (including
-# /etc/shadow, /etc/sudoers, NetworkManager profiles, apparmor.d, hundreds of
-# unrelated distro files, permission-denied noise, etc). Instead:
-#   - a tracked file sitting directly under a top-level root (e.g.
-#     etc/named.conf, etc/dhcpd.conf) is pulled as that single file
-#   - a tracked file two or more levels deep is treated as belonging to a
-#     dedicated config subtree (e.g. etc/dhcpd.d/, srv/tftpboot/,
-#     srv/www/htdocs/harvester/harvester/, var/lib/named/master/) and that
-#     whole subtree is pulled recursively, so new files added there on
-#     nuc-00 are picked up too
+# Only essential config is pulled — never whole directories:
+#   1. Every file already tracked in git under Files/nuc-00/ (refreshed in place).
+#   2. NEW files, but only in the config directories in NEW_FILE_RULES below and
+#      only if they match that directory's config patterns (zone files, dhcpd
+#      includes, iPXE scripts, Harvester configs). Anything else that appears on
+#      nuc-00 (installers, tarballs, certs/keys, secrets, backups) is ignored.
+#      To start tracking something else, pass its path explicitly (once), or
+#      add a rule.
 #
-# Pass a specific path to pull back just that subtree (or a brand-new one
-# not yet tracked in git), e.g.:
-#   Scripts/nuc-00/backup_from_admin.sh srv/www/htdocs/harvester/harvester
+# With arguments, pulls exactly those paths (files, or a directory's files
+# one level deep) instead, with the same junk/size filters — e.g.:
 #   Scripts/nuc-00/backup_from_admin.sh etc/some-new-thing.conf
 #
-# Does NOT pass --delete: files removed on nuc-00 are left alone locally so
-# this can't silently delete uncommitted local work. Review `git status` /
-# `git diff` after running and remove anything stale yourself. Vim swap files
-# (.*.swp) from files open on nuc-00 are skipped.
+# Never deletes local files (no --delete); review `git status` / `git diff`.
+# SSH: uses $RSYNC_RSH if set, else ~/.ssh/id_rsa-kubernerdes if present.
 
 ADMIN_USER="${ADMIN_USER:-mansible}"
-# "nuc-00" only resolves on-network via the nuc-00-hosted DNS itself; from an
-# arbitrary machine (e.g. your laptop, off the homelab DNS) it won't resolve,
-# so default to the known admin IP (see Scripts/env.sh ADMIN_IP) and let
-# ADMIN_HOST override to a hostname if your resolver does know it.
+# "nuc-00" only resolves via the nuc-00-hosted DNS itself; default to the
+# admin IP (see Scripts/env.sh ADMIN_IP), override with ADMIN_HOST.
 ADMIN_HOST="${ADMIN_HOST:-10.10.12.10}"
+REMOTE="${ADMIN_USER}@${ADMIN_HOST}"
+
+if [[ -z "${RSYNC_RSH:-}" && -f "${HOME}/.ssh/id_rsa-kubernerdes" ]]; then
+  export RSYNC_RSH="ssh -i ${HOME}/.ssh/id_rsa-kubernerdes"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 FILES_DIR="${REPO_ROOT}/Files/nuc-00"
 
-DIR_TARGETS=()
-FILE_TARGETS=()
+# Never pulled, anywhere: editor/backup/journal junk, and anything big.
+JUNK=(--exclude='.*.swp' --exclude='*~' --exclude='*.bak*' --exclude='*.orig'
+      --exclude='*.rpmnew' --exclude='*.rpmsave' --exclude='*.jnl' --exclude='*.old')
+MAX_SIZE="--max-size=2m"   # tracked iPXE .efi binaries are ~1.1 MB
 
-if [[ -n "${1:-}" ]]; then
-  if [[ -d "${FILES_DIR}/$1" ]]; then
-    DIR_TARGETS+=("$1")
-  else
-    FILE_TARGETS+=("$1")
+# "dir|pattern pattern ..." — where NEW files are picked up (non-recursive,
+# except the sub-paths named in the patterns).
+NEW_FILE_RULES=(
+  "etc/dhcpd.d|*.conf"
+  "var/lib/named/master|db.* db-*"
+  "srv/www/htdocs/harvester/harvester|*.ipxe ipxe-menu ipxe-menu.tmpl community/ community/*.yaml enclave/ enclave/*.yaml prime/ prime/*.yaml"
+)
+
+FAILED=()
+pull() {  # pull <label> <rsync args...>
+  local label="$1"; shift
+  echo "==> ${label}"
+  if ! rsync -rlptz "${JUNK[@]}" "${MAX_SIZE}" "$@"; then
+    FAILED+=("${label}")
   fi
-else
-  # bash 3.2 (macOS default) has no associative arrays, so dedup dirs via
-  # sort -u instead of a SEEN_DIRS map.
-  RAW_DIRS=()
-  while IFS= read -r REL_FILE; do
-    REL_DIR="$(dirname "${REL_FILE}")"
-    if [[ "${REL_DIR}" == "." ]]; then
-      FILE_TARGETS+=("${REL_FILE}")
-    elif [[ "${REL_DIR}" != */* ]]; then
-      # exactly one path component (e.g. "etc") — a top-level root, never
-      # synced whole; pull the individual file instead
-      FILE_TARGETS+=("${REL_FILE}")
+}
+
+if [[ $# -gt 0 ]]; then
+  for REL in "$@"; do
+    REL="${REL#/}"; REL="${REL%/}"
+    if ssh_out=$(${RSYNC_RSH:-ssh} "${REMOTE}" "test -d '/${REL}' && echo dir"); [[ "${ssh_out}" == dir ]]; then
+      mkdir -p "${FILES_DIR}/${REL}"
+      pull "/${REL}/ (files only)" --exclude='*/' "${REMOTE}:/${REL}/" "${FILES_DIR}/${REL}/"
     else
-      RAW_DIRS+=("${REL_DIR}")
+      mkdir -p "$(dirname "${FILES_DIR}/${REL}")"
+      pull "/${REL}" "${REMOTE}:/${REL}" "${FILES_DIR}/${REL}"
     fi
-  done < <(cd "${REPO_ROOT}" && git ls-files -- Files/nuc-00 | sed 's#^Files/nuc-00/##')
-
-  if [[ "${#RAW_DIRS[@]}" -gt 0 ]]; then
-    while IFS= read -r REL_DIR; do
-      DIR_TARGETS+=("${REL_DIR}")
-    done < <(printf '%s\n' "${RAW_DIRS[@]}" | sort -u)
+  done
+else
+  # 1. tracked files, one rsync
+  LIST="$(mktemp)"; trap 'rm -f "${LIST}"' EXIT
+  (cd "${REPO_ROOT}" && git ls-files -- Files/nuc-00 | sed 's#^Files/nuc-00/##') > "${LIST}"
+  # Tracked in git but absent on nuc-00 (never deployed, or removed live):
+  # report them, don't treat as a failure.
+  MISSING="$(${RSYNC_RSH:-ssh} "${REMOTE}" 'while IFS= read -r f; do [ -e "/$f" ] || echo "$f"; done' < "${LIST}")" \
+    || FAILED+=("check for missing tracked files")
+  if [[ -n "${MISSING}" ]]; then
+    grep -vxF -f <(printf '%s\n' "${MISSING}") "${LIST}" > "${LIST}.present"; mv "${LIST}.present" "${LIST}"
   fi
-fi
+  pull "$(wc -l < "${LIST}" | tr -d ' ') tracked files" --files-from="${LIST}" "${REMOTE}:/" "${FILES_DIR}/"
 
-if [[ "${#DIR_TARGETS[@]}" -gt 0 ]]; then
-  for REL_PATH in "${DIR_TARGETS[@]}"; do
-    DEST_DIR="${FILES_DIR}/${REL_PATH}"
-    mkdir -p "${DEST_DIR}"
-    echo "==> Pulling ${ADMIN_USER}@${ADMIN_HOST}:/${REL_PATH}/ -> ${DEST_DIR}/"
-    rsync -avz --exclude='.*.swp' "${ADMIN_USER}@${ADMIN_HOST}:/${REL_PATH}/" "${DEST_DIR}/"
-    echo
+  # 2. new files in the allowlisted config dirs
+  for RULE in "${NEW_FILE_RULES[@]}"; do
+    DIR="${RULE%%|*}"
+    INCLUDES=()
+    for PAT in ${RULE#*|}; do INCLUDES+=(--include="/${PAT}"); done
+    mkdir -p "${FILES_DIR}/${DIR}"
+    pull "new config in /${DIR}/" "${INCLUDES[@]}" --exclude='*' "${REMOTE}:/${DIR}/" "${FILES_DIR}/${DIR}/"
   done
 fi
 
-if [[ "${#FILE_TARGETS[@]}" -gt 0 ]]; then
-  for REL_PATH in "${FILE_TARGETS[@]}"; do
-    DEST_FILE="${FILES_DIR}/${REL_PATH}"
-    mkdir -p "$(dirname "${DEST_FILE}")"
-    echo "==> Pulling ${ADMIN_USER}@${ADMIN_HOST}:/${REL_PATH} -> ${DEST_FILE}"
-    rsync -avz "${ADMIN_USER}@${ADMIN_HOST}:/${REL_PATH}" "${DEST_FILE}"
-    echo
-  done
+echo
+if [[ -n "${MISSING:-}" ]]; then
+  echo "==> Tracked in git but not on nuc-00 (left as-is locally):"; printf '    %s\n' ${MISSING}
 fi
-
-echo "==> Done. Review changes with:"
+if [[ ${#FAILED[@]} -gt 0 ]]; then
+  echo "==> FAILED (others completed):"; printf '    %s\n' "${FAILED[@]}"
+fi
+echo "==> Review changes with:"
 echo "    git -C \"${REPO_ROOT}\" status Files/nuc-00"
 echo "    git -C \"${REPO_ROOT}\" diff Files/nuc-00"
+[[ ${#FAILED[@]} -eq 0 ]]
