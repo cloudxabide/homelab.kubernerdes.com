@@ -87,7 +87,7 @@ Infrastructure IPs (homelab, 10.10.12.x), the same for every environment:
 | 10.10.12.8 | nuc-00-01 | Infra VM on nuc-00 |
 | 10.10.12.9 | nuc-00-02 | Bastion / secondary DNS VM on nuc-00 |
 | 10.10.12.10 | nuc-00 | Admin host (BIND, dhcpd, PXE/Apache, Vault, libvirt) |
-| 10.10.12.11 | truenas | NAS / NFS (TrueNAS SCALE) |
+| 10.10.12.7 | truenas | NAS / NFS (TrueNAS SCALE) |
 | 10.10.12.13 | litellm | LiteLLM proxy VM on nuc-00 |
 | 10.10.12.14 | ts-onprem | Tailscale subnet router VM on nuc-00 (⇄ AWS VPC) |
 | 10.10.12.20 | glkvm | GL.iNet KVM |

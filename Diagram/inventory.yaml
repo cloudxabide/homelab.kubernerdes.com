@@ -226,7 +226,7 @@ nas:
   name: "truenas"
   type: "NAS"
   model: "ASUS X99-PRO · Xeon E5-2630 v3 · 94 GB"
-  ip: "10.10.12.11"
+  ip: "10.10.12.7"
   dns: "truenas.homelab"
   os: "TrueNAS SCALE ?"
   pool: {name: "?", layout: "3× 4 TB HDD · ?", note: "NFS / backups target · 1 TB SSD for the OS"}

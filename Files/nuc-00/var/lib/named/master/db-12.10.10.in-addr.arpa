@@ -1,6 +1,6 @@
 $TTL 2D
 12.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.homelab.kubernerdes.com. (
-                        2026112101	; serial
+                        2026120201	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -16,7 +16,6 @@ $TTL 2D
 8	IN	PTR	nuc-00-01.homelab.kubernerdes.com.
 9	IN	PTR	nuc-00-02.homelab.kubernerdes.com.
 10	IN	PTR	nuc-00.homelab.kubernerdes.com.
-11	IN	PTR	truenas.homelab.kubernerdes.com.
 12	IN	PTR	librenms.homelab.kubernerdes.com.
 13	IN	PTR	litellm.homelab.kubernerdes.com.
 14	IN	PTR	ts-onprem.homelab.kubernerdes.com.
@@ -34,6 +33,7 @@ $TTL 2D
 93	IN	PTR	nuc-00-03.homelab.kubernerdes.com.
 
 ; Rando Hosts (generally AI/GPU boxes)
+246	IN	PTR	vision.homelab.kubernerdes.com.
 247	IN	PTR	blackmesa.homelab.kubernerdes.com.
 248	IN	PTR	wall-e.homelab.kubernerdes.com.
 249	IN	PTR	wheatley-wifi.homelab.kubernerdes.com.
