@@ -196,6 +196,10 @@ mkdir -p /etc/bash_completion.d
 cp "$LIBRENMS_DIR/misc/lnms-completion.bash" /etc/bash_completion.d/
 
 systemctl daemon-reload
+# SLES 16: nginx's first start after the package install fails with
+# 'open() "/run/nginx.pid" failed (13: Permission denied)' (no AVC logged)
+# until the SELinux policy is rebuilt. Seen on librenms and jarvis.
+semodule -B
 systemctl enable --now cron librenms-scheduler.timer php-fpm nginx
 systemctl restart php-fpm nginx
 

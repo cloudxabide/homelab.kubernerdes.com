@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+# jarvis-cert-deploy — Push the prime wildcard (*.prime.kubernerdes.com) to
+# jarvis (10.10.12.250), where nginx fronts Hermes (jarvis.prime / hermes.prime;
+# see Files/jarvis/etc/nginx/vhosts.d/hermes.conf), then reload nginx.
+#
+# Install on nuc-00 as a certbot deploy hook (certbot runs every script in
+# that directory, as root, after each successful renewal):
+#
+#   sudo install -m 0755 Scripts/nuc-00/jarvis-cert-deploy \
+#     /etc/letsencrypt/renewal-hooks/deploy/jarvis-cert-deploy
+#
+# Run by hand (e.g. first install):
+#
+#   sudo /etc/letsencrypt/renewal-hooks/deploy/jarvis-cert-deploy prime.kubernerdes.com
+#
+# root on nuc-00 has no SSH key, so the push goes out as nuc-00's mansible
+# user (its key is authorized on jarvis; mansible has passwordless sudo
+# there). The key material is streamed over SSH, never written to disk on
+# nuc-00 outside /etc/letsencrypt. Only acts on the prime lineage; best
+# effort, so an unreachable jarvis never fails a renewal.
+
+CERT_NAME="${1:-$(basename "${RENEWED_LINEAGE:-}")}"
+[[ "${CERT_NAME}" == "prime.kubernerdes.com" ]] || exit 0
+
+JARVIS="${JARVIS_HOST:-10.10.12.250}"
+SSH_USER="${JARVIS_SSH_USER:-mansible}"
+# the key jarvis authorizes (not one of ssh's default filenames, so name it)
+SSH_KEY="${JARVIS_SSH_KEY:-$(getent passwd "${SSH_USER}" | cut -d: -f6)/.ssh/id_rsa-kubernerdes}"
+LIVE_DIR="/etc/letsencrypt/live/${CERT_NAME}"
+DEST="/etc/nginx/ssl/${CERT_NAME}"
+
+echo "==> Pushing ${CERT_NAME} to jarvis (${JARVIS}:${DEST})"
+# -h: dereference certbot's live/ symlinks into real files
+if tar -C "${LIVE_DIR}" -chf - fullchain.pem privkey.pem \
+  | runuser -u "${SSH_USER}" -- ssh -i "${SSH_KEY}" -o BatchMode=yes -o ConnectTimeout=10 \
+      -o StrictHostKeyChecking=accept-new "${SSH_USER}@${JARVIS}" \
+      "sudo -n install -d -m 750 -o root -g nginx '${DEST}' \
+       && sudo -n tar -C '${DEST}' --no-same-owner -xf - \
+       && sudo -n chown root:nginx '${DEST}/fullchain.pem' '${DEST}/privkey.pem' \
+       && sudo -n chmod 644 '${DEST}/fullchain.pem' && sudo -n chmod 640 '${DEST}/privkey.pem' \
+       && sudo -n restorecon -R '${DEST}' \
+       && sudo -n nginx -t -q && sudo -n systemctl reload-or-restart nginx"; then
+  echo "    done"
+else
+  echo "    WARNING: push to jarvis failed; re-run: sudo $0 ${CERT_NAME}"
+fi

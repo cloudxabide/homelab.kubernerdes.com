@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN prime.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026112401 ; Serial
+            2026120201 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -176,3 +176,7 @@ docs.prime.kubernerdes.com.   IN      CNAME   cloudxabide.github.io.
 
 ; Harbor CNAME
 harbor.prime.kubernerdes.com.	IN	CNAME nuc-00.prime.kubernerdes.com.
+
+; jarvis (homelab host 10.10.12.250): Hermes Agent behind nginx with the *.prime wildcard
+jarvis		IN	A	10.10.12.250
+hermes		IN	CNAME	jarvis.prime.kubernerdes.com.
