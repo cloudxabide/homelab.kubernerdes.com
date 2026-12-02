@@ -1,0 +1,55 @@
+# iPXE (ENVIRONMENT -> version -> node)
+
+Replacement for harvester/harvester/ (left untouched). Served from nuc-00 at
+http://10.10.12.10/ipxe/ from /srv/www/htdocs/ipxe/.
+
+## Layout
+
+    menu.ipxe                 root: local | community | prime | enclave | reboot | shell
+    community.ipxe            version menu per ENVIRONMENT; each version = 1 item + 1 label
+    prime.ipxe                (sets product + version)
+    enclave.ipxe
+    nodes.ipxe                node menu, shared by every env/version (nuc-01..06)
+    install.ipxe              the ONLY kernel/initrd/boot stanza
+    new_version.sh            clone configs to a new version, print the menu lines
+    configs/<env>/<version>/config-create-nuc-01.yaml
+                             /config-join-nuc-0[2-6].yaml
+    artifacts/<product>/<version>/   NOT in git (large, never edited)
+        <prefix>-<version>-vmlinuz-amd64
+        <prefix>-<version>-initrd-amd64
+        <prefix>-<version>-rootfs-amd64.squashfs
+        <prefix>-<version>-amd64.iso
+
+product = harvester (community releases, <= v1.8) | suse-virtualization (v1.9+)
+prefix  = artifact filename prefix, default "harvester" (set per version in
+          <env>.ipxe if a SUSE Virtualization release names its files differently)
+
+nuc-01 always creates the cluster; nuc-02..06 join (decided in install.ipxe).
+
+## Populate artifacts on nuc-00
+
+Apache's default /srv/www/htdocs has `Options None` (no FollowSymLinks), so use
+hard links rather than symlinks: no extra disk space, no Apache change.
+(Same filesystem required.)
+
+    sudo mkdir -p /srv/www/htdocs/ipxe/artifacts/{harvester,suse-virtualization}
+    sudo cp -al /srv/www/htdocs/harvester/v1.8.2 /srv/www/htdocs/ipxe/artifacts/harvester/v1.8.2
+    sudo cp -al /srv/www/htdocs/harvester/v1.9.1 /srv/www/htdocs/ipxe/artifacts/suse-virtualization/v1.9.1
+
+New releases: download straight into artifacts/<product>/<version>/.
+
+## Add a release
+
+    ./new_version.sh prime v1.9.1 v1.10.1 suse-virtualization
+    # paste the printed item + label into prime.ipxe
+
+## Test before switching DHCP
+
+From a node's iPXE shell (old menu -> "Drop to iPXE shell"):
+
+    dhcp
+    chain http://10.10.12.10/ipxe/menu.ipxe
+
+To switch over, change `filename` in Files/nuc-00/etc/dhcpd.d/dhcpd-*.conf
+from http://10.10.12.10/harvester/harvester/ipxe-menu to
+http://10.10.12.10/ipxe/menu.ipxe.

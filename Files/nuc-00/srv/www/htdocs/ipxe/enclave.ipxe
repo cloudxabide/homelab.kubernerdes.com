@@ -1,0 +1,30 @@
+#!ipxe
+# enclave.ipxe: choose the version for the enclave environment, then the node
+# (nodes.ipxe) and boot (install.ipxe).
+#
+# Each version has ONE menu item and ONE label that sets product + version.
+# Add a release: add an item + label here, put the artifacts in
+# artifacts/<product>/<version>/, and run new_version.sh for the configs.
+
+set env enclave
+
+:version
+# artifact filename prefix; override in a version label if a release differs
+set prefix harvester
+menu Enclave (air-gapped): choose version
+item --gap --           --------------------------------------------
+item v1.8.2         Harvester v1.8.2
+item --gap --           --------------------------------------------
+item --key b back       Return to Main Menu
+choose sel || exit
+iseq ${sel} back && exit
+goto ${sel}
+
+:v1.8.2
+set product harvester
+set version v1.8.2
+goto node
+
+:node
+chain ${ipxe_url}/nodes.ipxe || goto version
+goto version

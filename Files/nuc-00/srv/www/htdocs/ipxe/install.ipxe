@@ -1,0 +1,23 @@
+#!ipxe
+# install.ipxe: the single boot stanza for every env / product / version / node.
+#
+# Expects: ipxe_url, env, product, version, node
+# Optional: prefix   artifact filename prefix (default "harvester"); set it
+#                    in the <env>.ipxe version label if a SUSE Virtualization
+#                    release ships files named differently.
+#
+# nuc-01 creates the cluster; every other node joins.
+
+isset ${prefix} || set prefix harvester
+iseq ${node} nuc-01 && set mode create || set mode join
+
+set art ${ipxe_url}/artifacts/${product}/${version}
+set cfg ${ipxe_url}/configs/${env}/${version}/config-${mode}-${node}.yaml
+
+echo Deploying ${product} ${version} to ${node} (${env}, ${mode} mode)...
+echo   artifacts: ${art}
+echo   config:    ${cfg}
+
+kernel ${art}/${prefix}-${version}-vmlinuz-amd64 root=live:${art}/${prefix}-${version}-rootfs-amd64.squashfs console=tty1 harvester.install.automatic=true harvester.install.skipchecks=true ip=dhcp rd.cos.disable rd.net.dhcp.retry=3 rd.noverifyssl net.ifnames=1 harvester.install.config_url=${cfg}
+initrd ${art}/${prefix}-${version}-initrd-amd64
+boot

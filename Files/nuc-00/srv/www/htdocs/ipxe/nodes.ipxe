@@ -1,0 +1,25 @@
+#!ipxe
+# nodes.ipxe: choose the node, then hand off to install.ipxe.
+# Expects env, product, version (set by <env>.ipxe). "back" exits to the
+# version menu of the calling <env>.ipxe.
+
+:node
+menu ${env} / ${product} ${version}: choose node
+item --gap --           --------------------------------------------
+item --key 1 nuc-01     nuc-01 (create cluster)
+item --key 2 nuc-02     nuc-02 (join cluster)
+item --key 3 nuc-03     nuc-03 (join cluster)
+item --key 4 nuc-04     nuc-04 (join cluster)
+item --key 5 nuc-05     nuc-05 (join cluster)
+item --key 6 nuc-06     nuc-06 (join cluster)
+item --gap --           --------------------------------------------
+item --key b back       Back to versions
+choose node || exit
+iseq ${node} back && exit
+chain ${ipxe_url}/install.ipxe || goto failed
+
+:failed
+echo Install chain failed for ${node} (${env} ${product} ${version}).
+echo Press any key to return to the node menu...
+prompt
+goto node

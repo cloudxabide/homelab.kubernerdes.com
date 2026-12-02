@@ -53,6 +53,7 @@ NEW_FILE_RULES=(
   "etc/dhcpd.d|*.conf"
   "var/lib/named/master|db.* db-*"
   "srv/www/htdocs/harvester/harvester|*.ipxe ipxe-menu ipxe-menu.tmpl community/ community/*.yaml enclave/ enclave/*.yaml prime/ prime/*.yaml"
+  "srv/www/htdocs/ipxe|*.ipxe README new_version.sh configs/ configs/*/ configs/*/*/ configs/*/*/*.yaml"
 )
 
 FAILED=()

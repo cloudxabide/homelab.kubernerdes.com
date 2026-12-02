@@ -1,0 +1,61 @@
+#!ipxe
+###############################################################################
+# Root iPXE menu: ENVIRONMENT -> version -> node
+###############################################################################
+#
+#   menu.ipxe                  this file: choose ENVIRONMENT (or local/shell)
+#     <env>.ipxe               choose version (sets product + version)
+#       nodes.ipxe             choose node (shared by every env and version)
+#         install.ipxe         the ONLY kernel/initrd/boot stanza
+#
+# Variables set along the way (iPXE settings are global, so they survive
+# `chain`): ipxe_url, env, product, version, node.
+#
+# Paths served from nuc-00 (/srv/www/htdocs/ipxe):
+#   artifacts/<product>/<version>/   vmlinuz, initrd, rootfs squashfs, ISO (not in git)
+#   configs/<env>/<version>/         config-{create,join}-nuc-0N.yaml
+#
+# See README in this directory.
+###############################################################################
+
+# The one place nuc-00's address is set for the iPXE scripts
+set ipxe_url http://10.10.12.10/ipxe
+
+:start
+menu SUSE Virtualization / Harvester Deployment Menu
+item --gap --                   --------------------------------------------
+item --key l local              Boot from local disk (default in 5s)
+item --gap --                   --------------Deployment Modes--------------
+item --key c community          Community  (10.10.14.0/24)
+item --key p prime              Prime      (10.10.15.0/24)
+item --key e enclave            Enclave    (10.10.13.0/24, air-gapped)
+item --gap --                   --------------------------------------------
+item --key r reboot             Reboot system
+item --key s shell              Drop to iPXE shell
+choose --timeout 5000 --default local target || goto local
+goto ${target}
+
+:community
+:prime
+:enclave
+chain ${ipxe_url}/${target}.ipxe || goto start
+goto start
+
+:local
+echo Booting from local disk...
+sanboot --no-describe --drive 0x80 || goto failed
+
+:reboot
+echo Rebooting in 2 seconds...
+sleep 2
+reboot
+
+:shell
+echo Dropping to iPXE shell...
+shell
+
+:failed
+echo Boot failed! Dropping to shell for debugging...
+echo Press any key to continue...
+prompt
+shell
