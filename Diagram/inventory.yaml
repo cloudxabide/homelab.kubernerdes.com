@@ -229,7 +229,7 @@ nas:
   ip: "10.10.12.7"
   dns: "truenas.homelab"
   os: "TrueNAS SCALE ?"
-  pool: {name: "?", layout: "3× 4 TB HDD · ?", note: "NFS / backups target · 1 TB SSD for the OS"}
+  pool: {name: "hdd-3x4tb", layout: "3× 4 TB HDD · ?", note: "NFS backups: /mnt/hdd-3x4tb/harvester-backups · 1 TB SSD for the OS"}
 
 # Wi-Fi: UniFi APs (east on Cisco GE23; west: where?)
 aps:
@@ -321,4 +321,4 @@ kubernetes:
     networks:
       - {key: "12",  name: "mgmt (built-in)", note: "mgmt-br · NAD vmnet-vms (bridge, untagged)"}
       - {key: "128", name: "storage",         note: "VlanConfig per gen · active-backup · VLAN 128"}
-    backups: "backup-target not set · TrueNAS NFS ?"
+    backups: "nfs://10.10.12.7:/mnt/hdd-3x4tb/harvester-backups (TrueNAS, NFSv4)"

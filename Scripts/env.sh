@@ -64,6 +64,17 @@ for _loc_var in RANCHER_LOCATION OBS_LOCATION; do
 done
 unset _loc_var
 
+# ---------------------------------------------------------------------------
+# Backups — on-prem NFS on TrueNAS (truenas.homelab, 10.10.12.7), NFSv4.
+# HARVESTER_BACKUP_TARGET uses Harvester's backup-target URL format
+# (Harvester UI: Advanced > Settings > backup-target, type NFS). Only one
+# Harvester cluster exists at a time (all environments share the NUCs), so
+# every environment uses the same backupstore.
+# ---------------------------------------------------------------------------
+export BACKUP_NFS_SERVER="${BACKUP_NFS_SERVER:-10.10.12.7}"
+export BACKUP_NFS_PATH="${BACKUP_NFS_PATH:-/mnt/hdd-3x4tb/harvester-backups}"
+export HARVESTER_BACKUP_TARGET="${HARVESTER_BACKUP_TARGET:-nfs://${BACKUP_NFS_SERVER}:${BACKUP_NFS_PATH}}"
+
 # AWS side of the hybrid setup (only used when a *_LOCATION=aws).
 # Each environment's VPC is a /16 from 172.16.0.0/12, which is kept clear of
 # the homelab (10.10.12.0/22) and the Harvester storage network
