@@ -1,5 +1,5 @@
 # Single-AZ VPC (cost over resilience — this is a lab):
-#   vpc_cidr: prime 172.18.0.0/16, community 172.17.0.0/16 (unless overridden)
+#   vpc_cidr: prime 172.18.0.0/16, community 172.24.0.0/16 (unless overridden)
 #             (172.16.0.0/16 is skipped: the home IoT VLAN is 172.16.0.0/23)
 #   public  subnet: cidrsubnet(vpc_cidr, 4, 0)  e.g. 172.18.0.0/20   — rancher-01 (Elastic IP, private .0.30)
 #   private subnet: cidrsubnet(vpc_cidr, 4, 8)  e.g. 172.18.128.0/20 — downstream clusters later
@@ -20,7 +20,7 @@ data "aws_availability_zones" "available" {
 locals {
   default_vpc_cidrs = {
     prime     = "172.18.0.0/16"
-    community = "172.17.0.0/16"
+    community = "172.24.0.0/16"
   }
   vpc_cidr = coalesce(var.vpc_cidr, local.default_vpc_cidrs[var.environment])
 

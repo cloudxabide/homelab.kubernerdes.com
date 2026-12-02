@@ -72,10 +72,13 @@ unset _loc_var
 # 172.16.0.0/16 is skipped: the home IoT VLAN is 172.16.0.0/23.
 # 172.19.0.0/16 is Harbor's Docker network on nuc-00
 # (Files/nuc-00/opt/harbor/docker-compose.override.yml) — don't use it for a VPC.
+# 172.17.0.0/16 is skipped: Docker's default docker0 bridge on every Docker host.
+# community uses 172.24: Docker auto-allocates upward from 172.17, so a high
+# block is the least likely to collide on a host whose Docker isn't moved.
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 case "${ENVIRONMENT}" in
   prime)     _aws_vpc_default="172.18.0.0/16" ;;
-  community) _aws_vpc_default="172.17.0.0/16" ;;
+  community) _aws_vpc_default="172.24.0.0/16" ;;
   *)         _aws_vpc_default="" ;;   # enclave: never in AWS
 esac
 export AWS_VPC_CIDR="${AWS_VPC_CIDR:-${_aws_vpc_default}}"

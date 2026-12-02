@@ -21,7 +21,7 @@ It links to on-prem at only three points, all handled by one integration step
 `ENVIRONMENT=enclave` is air-gapped and refuses any `aws` location.
 
 ## What it builds (cost over resilience: single AZ, single node)
-- VPC from `vpc_cidr` (per-environment default: prime `172.18.0.0/16`, community `172.17.0.0/16`,
+- VPC from `vpc_cidr` (per-environment default: prime `172.18.0.0/16`, community `172.24.0.0/16`,
   both inside the reserved 172.16.0.0/12, so two environments never overlap on the tailnet; 172.16.0.0/16
   is skipped because the home IoT VLAN is 172.16.0.0/23), one AZ,
   one public + one private subnet; NAT gateway off by default (`enable_nat_gateway`)

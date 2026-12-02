@@ -222,9 +222,10 @@ Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.230`
 | Range | Use |
 |:------|:----|
 | 172.16.0.0/23 | Home IoT VLAN |
-| 172.17.0.0/16 | community AWS VPC (also Docker's default `docker0` on nuc-00 — move `bip` before community goes to AWS) |
+| 172.17.0.0/16 | Docker's default `docker0` bridge (every Docker host) — never use for a VPC |
 | 172.18.0.0/16 | prime AWS VPC |
 | 172.19.0.0/16 | Harbor's Docker network on nuc-00 (`Files/nuc-00/opt/harbor/docker-compose.override.yml`) |
+| 172.24.0.0/16 | community AWS VPC |
 | 192.168.128.0/24 | Harvester storage network |
 
 nuc-00 reaches the AWS VPCs through ts-onprem (10.10.12.14, Tailscale), so no Docker network on nuc-00 may
