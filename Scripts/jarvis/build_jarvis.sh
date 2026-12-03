@@ -86,10 +86,11 @@ if [ ! -s "${CERT_DIR}/fullchain.pem" ]; then
 fi
 setsebool -P httpd_can_network_connect 1
 # SLES 16: nginx's first start fails on /run/nginx.pid (EACCES, no AVC)
-# until the SELinux policy is rebuilt
+# until the SELinux policy is rebuilt; even then the first start can still
+# fail once (seen 2026-12-03), so retry after a second rebuild
 semodule -B
 nginx -t
-systemctl enable --now nginx
+systemctl enable --now nginx || { semodule -B; sleep 2; systemctl restart nginx; }
 systemctl reload nginx
 
 echo "### firewalld (same rules as the physical jarvis)"
