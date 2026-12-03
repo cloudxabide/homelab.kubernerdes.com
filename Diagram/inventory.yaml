@@ -143,7 +143,7 @@ lab_switches:
       4: [nuc-04, kvm]
       5: [nuc-05, kvm]
       6: [nuc-06, kvm]
-      7: [jarvis, host]    # gen10 NUC (formerly nuc-99 / nuc-07): Hermes Agent harness, 10.10.12.250
+      7: [nuc-07, host]    # gen10 NUC (was jarvis; Hermes is now a VM on nuc-00), 10.10.15.107
       8: [nuc-01, mgmt]
       9: [nuc-02, mgmt]
       10: [nuc-03, mgmt]
@@ -170,6 +170,7 @@ nuc00:
     - {icon: glyph-gpu, name: "litellm",   ip: ".13", note: "LiteLLM proxy · SL-Micro VM "}
     - {icon: tailscale, name: "ts-onprem", ip: ".14", note: "Tailscale subnet router ⇄ AWS"}
     - {icon: suse, name: "harbor", ip: ".15",  note: "Harbor Registry · SL-Micro VM"}
+    - {icon: suse, name: "jarvis", ip: ".250", note: "Hermes Agent (nginx HTTPS) · SLES 16 VM"}
 
 # Harvester cluster "prime": all six NUCs. IPs: mgmt in 10.10.15.0/24, KVMs in 10.10.12.0/24
 harvester:
