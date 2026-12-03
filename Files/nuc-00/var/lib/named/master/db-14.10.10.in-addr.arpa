@@ -1,6 +1,6 @@
 $TTL 2D
 14.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.community.kubernerdes.com. (
-                        2026110602	; serial
+                        2026120301	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -23,7 +23,6 @@ $TTL 2D
 50     IN      PTR     apps.community.kubernerdes.com.
 
 ; Load Balancer for Kubernetes Cluster(s) - one LB per K8s Cluster (sometimes paired)
-93	IN	PTR	nuc-00-03.community.kubernerdes.com.
 
 ; Harvester Edge Cluster
 100	IN	PTR	harvester.community.kubernerdes.com.

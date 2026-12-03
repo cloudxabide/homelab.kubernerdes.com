@@ -84,14 +84,12 @@ Infrastructure IPs (homelab, 10.10.12.x), the same for every environment:
 | 10.10.12.1 | sophos-xgs88 (gateway) | Firewall / default gateway |
 | 10.10.12.2 | cisco-sg300-28 | Core switch |
 | 10.10.12.3 | mikrotik-switch | 1G NUC switch |
-| 10.10.12.8 | nuc-00-01 | Infra VM on nuc-00 |
 | 10.10.12.9 | nuc-00-02 | Bastion / secondary DNS VM on nuc-00 |
 | 10.10.12.10 | nuc-00 | Admin host (BIND, dhcpd, PXE/Apache, Vault, libvirt) |
 | 10.10.12.7 | truenas | NAS / NFS (TrueNAS SCALE) |
 | 10.10.12.13 | litellm | LiteLLM proxy VM on nuc-00 |
 | 10.10.12.14 | ts-onprem | Tailscale subnet router VM on nuc-00 (⇄ AWS VPC) |
 | 10.10.12.20 | glkvm | GL.iNet KVM |
-| 10.10.12.93 | nuc-00-03 | HAProxy + Keepalived VM (retired) |
 | 10.10.12.111-.116 | nuc-01-kvm … nuc-06-kvm | NanoKVM consoles, fixed regardless of environment |
 | 10.10.12.246 | asus-03 | Spare Asus desktop (formerly jarvis) |
 | 10.10.12.250 | jarvis | gen10 NUC (formerly nuc-99 / nuc-07): Hermes Agent harness |

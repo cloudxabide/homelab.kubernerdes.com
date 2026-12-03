@@ -185,21 +185,17 @@ export DHCP_RANGE_END="${SUPERNET_PREFIX}.254"
 # ---------------------------------------------------------------------------
 # Infrastructure hosts
 #
-# DNS, DHCP, and TFTP/PXE-HTTP all run on nuc-00 itself — the nuc-00-01
-# (DNS primary + DHCP + TFTP) and nuc-00-02 (DNS secondary) infra VMs are
-# retired. See Files/nuc-00/ and Scripts/nuc-00/post_install_infra.sh.
+# DNS, DHCP, and TFTP/PXE-HTTP all run on nuc-00 itself. The old infra VMs
+# nuc-00-01 (DNS primary + DHCP + TFTP) and nuc-00-03 (HAProxy) were deleted
+# 2026-12-03. See Files/nuc-00/ and Scripts/nuc-00/post_install_infra.sh.
 # ---------------------------------------------------------------------------
 export ADMIN_HOST="nuc-00"
 export DNS_HOST="nuc-00"
-# nuc-00-03 / LB_HOST is retired but preserved for potential future reuse;
-# see Scripts/nuc-00-03/ and Files/nuc-00-03/ for HAProxy config and setup script.
-export LB_HOST="nuc-00-03"
 
 # Infrastructure IPs — nuc-00 is a single shared host on the homelab supernet;
 # these are fixed supernet addresses, not per-environment (see Hardware.md).
 export DNS1_IP="${SUPERNET_PREFIX}.10"
 export ADMIN_IP="${SUPERNET_PREFIX}.10"
-export LB_IP="${SUPERNET_PREFIX}.93"  # retired; kept for reference
 
 # Admin web/repo server — this repo is a single shared checkout at
 # /srv/www/htdocs/homelab.kubernerdes.com on nuc-00, serving all environments.
@@ -288,54 +284,6 @@ export APPS_NODE_01="${_APPS_IPS[0]:-}"
 export APPS_NODE_02="${_APPS_IPS[1]:-}"
 export APPS_NODE_03="${_APPS_IPS[2]:-}"
 unset _APPS_IPS
-
-# ---------------------------------------------------------------------------
-# HAProxy variables (retained for future reuse — nuc-00-03 currently retired)
-# These cross-environment node IPs backed the haproxy.cfg template; they use
-# the old static-IP scheme and will need updating if HAProxy is reactivated
-# with DHCP-assigned nodes.  See Scripts/nuc-00-03/build_haproxy.sh.
-# ---------------------------------------------------------------------------
-_PRIME_PFX="10.10.15"
-_ENCLAVE_PFX="10.10.13"
-_COMMUNITY_PFX="10.10.14"
-
-export PRIME_RANCHER_VIP="${_PRIME_PFX}.30"
-export PRIME_RANCHER_NODE_01="${_PRIME_PFX}.31"
-export PRIME_RANCHER_NODE_02="${_PRIME_PFX}.32"
-export PRIME_RANCHER_NODE_03="${_PRIME_PFX}.33"
-
-export PRIME_OBS_VIP="${_PRIME_PFX}.40"
-export PRIME_OBS_NODE_01="${_PRIME_PFX}.41"
-export PRIME_OBS_NODE_02="${_PRIME_PFX}.42"
-export PRIME_OBS_NODE_03="${_PRIME_PFX}.43"
-
-export PRIME_APPS_VIP="${_PRIME_PFX}.50"
-
-export ENCLAVE_RANCHER_VIP="${_ENCLAVE_PFX}.30"
-export ENCLAVE_RANCHER_NODE_01="${_ENCLAVE_PFX}.31"
-export ENCLAVE_RANCHER_NODE_02="${_ENCLAVE_PFX}.32"
-export ENCLAVE_RANCHER_NODE_03="${_ENCLAVE_PFX}.33"
-
-export ENCLAVE_OBS_VIP="${_ENCLAVE_PFX}.40"
-export ENCLAVE_OBS_NODE_01="${_ENCLAVE_PFX}.41"
-export ENCLAVE_OBS_NODE_02="${_ENCLAVE_PFX}.42"
-export ENCLAVE_OBS_NODE_03="${_ENCLAVE_PFX}.43"
-
-export ENCLAVE_APPS_VIP="${_ENCLAVE_PFX}.50"
-
-export COMMUNITY_RANCHER_VIP="${_COMMUNITY_PFX}.30"
-export COMMUNITY_RANCHER_NODE_01="${_COMMUNITY_PFX}.31"
-export COMMUNITY_RANCHER_NODE_02="${_COMMUNITY_PFX}.32"
-export COMMUNITY_RANCHER_NODE_03="${_COMMUNITY_PFX}.33"
-
-export COMMUNITY_OBS_VIP="${_COMMUNITY_PFX}.40"
-export COMMUNITY_OBS_NODE_01="${_COMMUNITY_PFX}.41"
-export COMMUNITY_OBS_NODE_02="${_COMMUNITY_PFX}.42"
-export COMMUNITY_OBS_NODE_03="${_COMMUNITY_PFX}.43"
-
-export COMMUNITY_APPS_VIP="${_COMMUNITY_PFX}.50"
-
-unset _PRIME_PFX _ENCLAVE_PFX _COMMUNITY_PFX
 
 # ---------------------------------------------------------------------------
 # Kubeconfig paths (stored on nuc-00)

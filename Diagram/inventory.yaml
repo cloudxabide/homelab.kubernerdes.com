@@ -165,13 +165,11 @@ nuc00:
     - {icon: glyph-nic,    name: "PXE / iPXE",   note: "TFTP + Apache · Harvester installs"}
     - {icon: vault,        name: "Vault PKI",    note: "homelab root CA"}
   vms:
-    - {icon: suse, name: "nuc-00-01", ip: ".8",  note: "infra VM · SLES VM"}
     - {icon: glyph-shield, name: "nuc-00-02", ip: ".9",  note: "bastion host · SLES VM"}
     - {icon: glyph-nic, name: "librenms",  ip: ".12", note: "LibreNMS (SNMP monitoring) · SLES 16 VM"}
     - {icon: glyph-gpu, name: "litellm",   ip: ".13", note: "LiteLLM proxy · SL-Micro VM "}
     - {icon: tailscale, name: "ts-onprem", ip: ".14", note: "Tailscale subnet router ⇄ AWS"}
     - {icon: suse, name: "harbor", ip: ".15",  note: "Harbor Registry · SL-Micro VM"}
-    - {icon: haproxy, name: "nuc-00-03", ip: ".93", note: "HAProxy + Keepalived · VIP .193 · SLES VM"}
 
 # Harvester cluster "prime": all six NUCs. IPs: mgmt in 10.10.15.0/24, KVMs in 10.10.12.0/24
 harvester:

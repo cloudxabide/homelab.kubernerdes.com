@@ -91,7 +91,7 @@ the Elastic IP, and run 09 + 10 from nuc-00 (details: "First deploy, before Tail
 
 | Environment | Description | Subnet | Domain | Nodes |
 |:-----------:|:------------|:------:|:-------|:------|
-| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00, nuc-00-01/02/03 |
+| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00, nuc-00-02 |
 | **Enclave** | SUSE software synced via Hauler, served from a local Harbor registry (air-gapped) | 10.10.13.0/24 | enclave.kubernerdes.com | nuc-01/02/03 |
 | **Community** | SUSE/upstream bits pulled from public registries | 10.10.14.0/24 | community.kubernerdes.com | nuc-01/02/03 |
 | **Prime** | SUSE software pulled from the Prime registry over the internet | 10.10.15.0/24 | prime.kubernerdes.com | nuc-01/02/03 |
@@ -142,8 +142,6 @@ Network and hardware diagram (source and how to update it: [Diagram/](Diagram/RE
 │   ├── install_RKE2_postboot.sh  # Post-reboot kubeconfig setup (SL-Micro path)
 │   │
 │   ├── nuc-00/                   # Admin host bootstrap scripts
-│   ├── nuc-00-01/                # DNS + DHCP infra VM scripts
-│   ├── nuc-00-03/                # HAProxy infra VM scripts
 │   │
 │   └── modules/                  # Environment-specific scripts, invoked only when needed
 │       ├── prime/
@@ -154,9 +152,7 @@ Network and hardware diagram (source and how to update it: [Diagram/](Diagram/RE
 │
 ├── Files/
 │   ├── nuc-00/              # Admin host configs (Apache, KVM)
-│   ├── nuc-00-01/           # Infra VM: DNS primary (BIND), DHCP (dhcpd), TFTP
 │   ├── nuc-00-02/           # Infra VM: DNS secondary
-│   ├── nuc-00-03/           # Infra VM: HAProxy + Keepalived
 │   ├── CloudConfigurationTemplates/  # cloud-init YAML templates for VMs
 │   │
 │   └── overrides/           # Environment-specific file overrides (applied over common Files/)
@@ -200,10 +196,8 @@ All IPs are derived from `${IP_PREFIX}` defined in `env.sh`.
 
 | Last Octet | Hostname | Purpose |
 |:----------:|:---------|:--------|
-| .8 | nuc-00-01 | DNS primary (BIND + dhcpd + TFTP) |
 | .9 | nuc-00-02 | DNS secondary |
 | .10 | nuc-00 | Admin host (Apache + KVM + libvirt) |
-| .93 | nuc-00-03 | HAProxy load balancer + Keepalived VIP |
 | .100 | harvester | Harvester cluster VIP |
 | .101 | nuc-X1 | Harvester node 1 (X=0 prime, 1 enclave, 2 community) |
 | .102 | nuc-X2 | Harvester node 2 |
@@ -249,7 +243,7 @@ For Prime and Enclave: SUSE Prime portal access — request a license from your 
 ## Day 1 — Build
 
 1. Build the **Admin Host** (`nuc-00`)
-2. Deploy **Infra VMs** (`nuc-00-01`, `nuc-00-02`, `nuc-00-03`) — DNS, DHCP, TFTP, HAProxy
+2. Configure **infra services** on `nuc-00` (DNS, DHCP, TFTP: `Scripts/nuc-00/post_install_infra.sh`) and the `nuc-00-02` DNS secondary VM
 3. *(Enclave only)* Run `modules/enclave/hauler_sync.sh` — sync all artifacts
 4. *(Enclave only)* Run `modules/enclave/harbor_setup.sh` — stand up local registry
 5. *(Prime only)* Run `modules/prime/registry_auth.sh` — configure registry credentials

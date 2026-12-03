@@ -1,6 +1,6 @@
 $TTL 2D
 12.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.homelab.kubernerdes.com. (
-                        2026120201	; serial
+                        2026120301	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -13,7 +13,6 @@ $TTL 2D
 2	IN	PTR	cisco-sg300-28.homelab.kubernerdes.com.
 3	IN	PTR	mikrotik-switch.homelab.kubernerdes.com.
 7	IN	PTR	truenas.homelab.kubernerdes.com.
-8	IN	PTR	nuc-00-01.homelab.kubernerdes.com.
 9	IN	PTR	nuc-00-02.homelab.kubernerdes.com.
 10	IN	PTR	nuc-00.homelab.kubernerdes.com.
 12	IN	PTR	librenms.homelab.kubernerdes.com.
@@ -30,7 +29,6 @@ $TTL 2D
 116	IN	PTR	nuc-06-kvm.homelab.kubernerdes.com.
 
 ; Load Balancer for Kubernetes Cluster(s) - one LB per K8s Cluster (sometimes paired)
-93	IN	PTR	nuc-00-03.homelab.kubernerdes.com.
 
 ; Rando Hosts (generally AI/GPU boxes)
 246	IN	PTR	vision.homelab.kubernerdes.com.

@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN prime.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026120201 ; Serial
+            2026120301 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -24,7 +24,6 @@ apps            IN      A       10.10.15.50
 
 ; Load Balancer for Harvester Cluster(s) - one LB per Harvester Cluster
 ; These are the Host Address - define VIP elsewhere
-nuc-00-03	IN	A	10.10.15.93
 
 ; Hardware Devices in the 1xx range
 ; NUC cluster (Harvester Edge)

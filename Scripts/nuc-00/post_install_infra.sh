@@ -12,7 +12,7 @@ set -euo pipefail
 #
 # Historically these services ran split across two infra VMs hosted on
 # nuc-00 via libvirt: nuc-00-01 (DNS primary + DHCP + TFTP) and nuc-00-02
-# (DNS secondary). Both VMs are retired as of this repo — nuc-00 now runs
+# (DNS secondary). nuc-00-01 was deleted 2026-12-03 — nuc-00 now runs
 # everything directly on the admin host itself. See PLAN.md.
 #
 # What this script does NOT do:
