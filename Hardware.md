@@ -70,12 +70,12 @@ The supernet is `10.10.12.0/22`. `10.10.12.0/24` (homelab) holds the shared infr
 
 | Subnet | Environment | Notes |
 |:-------|:------------|:------|
-| 10.10.12.0/24 | homelab | Shared infrastructure (firewall, switches, nuc-00 and its VMs, NAS, NanoKVMs) and the DHCP pool |
-| 10.10.13.0/24 | enclave | 6-node Harvester cluster + guest clusters when ENVIRONMENT=enclave |
+| 10.10.12.0/24 | homelab | Shared infrastructure (firewall, switches, nuc-00 and its VMs, NAS, NanoKVMs) |
+| 10.10.13.0/24 | enclave | 6-node Harvester cluster + guest clusters when ENVIRONMENT=enclave; .128-.254 is the DHCP pool |
 | 10.10.14.0/24 | community | 6-node Harvester cluster + guest clusters when ENVIRONMENT=community |
 | 10.10.15.0/24 | prime | 6-node Harvester cluster + guest clusters when ENVIRONMENT=prime |
 
-DHCP: one dynamic pool, `10.10.12.128-.254`, for the whole /22 (`Files/nuc-00/etc/dhcpd.conf`). The NUCs get fixed addresses in their environment's /24 from `dhcpd-<env>.conf`, the only per-environment include enabled. VMs without a reservation (rancher-0x today, apps-*) get pool addresses in 10.10.12.x.
+DHCP: one dynamic pool, `10.10.13.128-.254`, for the whole /22 (`Files/nuc-00/etc/dhcpd.conf`). The NUCs get fixed addresses in their environment's /24 from `dhcpd-<env>.conf`, the only per-environment include enabled. VMs without a reservation (rancher-0x today, apps-*) get pool addresses in 10.10.13.128-.254 (enclave /24's upper half; .1-.127 stay static).
 
 Infrastructure IPs (homelab, 10.10.12.x), the same for every environment:
 
