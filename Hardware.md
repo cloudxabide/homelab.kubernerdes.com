@@ -92,7 +92,7 @@ Infrastructure IPs (homelab, 10.10.12.x), the same for every environment:
 | 10.10.12.20 | glkvm | GL.iNet KVM |
 | 10.10.12.111-.116 | nuc-01-kvm … nuc-06-kvm | NanoKVM consoles, fixed regardless of environment |
 | 10.10.12.246 | asus-03 | Spare Asus desktop (formerly jarvis) |
-| 10.10.12.250 | jarvis | Hermes Agent VM on nuc-00 (MAC 52:54:00:0a:0c:fa); the gen10 NUC is nuc-07 again |
+| 10.10.12.250 | jarvis | Hermes Agent VM on nuc-00 (MAC 52:54:00:a4:07:25); the gen10 NUC is nuc-07 again |
 | 10.10.12.251 | spark-e | NVIDIA DGX Spark |
 
 Per-environment IPs: the last octet is the same in every environment, only the prefix (13 / 14 / 15) changes. Source: `Scripts/env.sh` and `Files/nuc-00/var/lib/named/master/db.<env>.kubernerdes.com`.

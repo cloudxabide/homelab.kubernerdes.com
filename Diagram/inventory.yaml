@@ -272,7 +272,6 @@ kubernetes:
     rancher:
       status: deployed
       provisioned: "VMs by 08_create_rancher_vms.sh · RKE2 by 09"
-      live_ips: {rancher-01: "10.10.12.239", rancher-02: "10.10.12.241", rancher-03: "10.10.12.240"}   # DHCP; zone has .31-.33
       cni: "Canal v3.32.2"
       vm_size: "4 vCPU · 8 GiB · 32 GiB"
       placement: {rancher-01: nuc-01, rancher-02: nuc-02, rancher-03: nuc-03}
