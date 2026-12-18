@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN homelab.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026121402 ; Serial
+            2026121801 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -33,6 +33,7 @@ nuc-03-kvm	IN	A	10.10.12.113
 nuc-04-kvm	IN	A	10.10.12.114
 nuc-05-kvm	IN	A	10.10.12.115
 nuc-06-kvm	IN	A	10.10.12.116
+snuc-01-bmc	IN	A	10.10.12.121
 
 ; Load Balancer for Harvester Cluster(s) - one LB per Harvester Cluster
 ; These are the Host Address - define VIP elsewhere

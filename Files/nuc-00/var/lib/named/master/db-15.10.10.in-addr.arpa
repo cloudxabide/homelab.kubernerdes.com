@@ -1,6 +1,6 @@
 $TTL 2D
 15.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.prime.kubernerdes.com. (
-                        2026120301	; serial
+                        2026121801	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -33,6 +33,7 @@ $TTL 2D
 105	IN	PTR	nuc-05.prime.kubernerdes.com.
 106	IN	PTR	nuc-06.prime.kubernerdes.com.
 107	IN	PTR	nuc-07.prime.kubernerdes.com.
+111	IN	PTR	snuc-01.prime.kubernerdes.com.
 
 ; DHCP Pool for this ENVIRONMENT 
 128    IN      PTR     dhcp-128.prime.kubernerdes.com.
