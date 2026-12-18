@@ -126,6 +126,8 @@ lab_switches:
       5: [nuc-05, stor]
       6: [nuc-06, stor]
       7: [nuc-00, mgmt]
+      8: [snuc-01, host]     # SNUC EES24e2Fr8 eth0, 10.10.15.111 (prime) · added 2026-12-18
+      9: [snuc-01-storage, host]   # SNUC EES24e2Fr8 second NIC (storage) · added 2026-12-18 · TODO revisit: sole SNUC → own Harvester node group, likely no storage NIC needed
       14: [dgx-spark, host]   # NVIDIA DGX Spark (not drawn as a card yet)
   mikrotik:
     name: "mikrotik-switch"
@@ -135,7 +137,7 @@ lab_switches:
     dns: "mikrotik-switch.homelab"
     os: "SwOS"
     uplink: {speed: "1G", to: nicgiga, note: "copper, port 16 ↔ port 16 (SFP+ cages empty)"}
-    # traced 2026-11-22 (Network_Devices.md) · 1-13 + 16 in use
+    # traced 2026-11-22 (Network_Devices.md) · all 16 RJ45 in use (2026-12-18: BMC on 11, storage moved to 12-14, GLKVM on 15)
     ports:
       1: [nuc-01, kvm]
       2: [nuc-02, kvm]
@@ -147,9 +149,11 @@ lab_switches:
       8: [nuc-01, mgmt]
       9: [nuc-02, mgmt]
       10: [nuc-03, mgmt]
-      11: [nuc-01, stor]
-      12: [nuc-02, stor]
-      13: [nuc-03, stor]
+      11: [snuc-01-bmc, host]   # SNUC BMC, 10.10.12.121 · added 2026-12-18
+      12: [nuc-03, stor]        # storage NICs re-cabled 2026-12-18: 14/13/12 = nuc-01/02/03
+      13: [nuc-02, stor]
+      14: [nuc-01, stor]
+      15: [glkvm, host]         # GL.iNet KVM, 10.10.12.20 · console for spark-e (DGX Spark)
 
 # admin host (on the NICGIGA)
 nuc00:

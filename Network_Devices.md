@@ -137,7 +137,7 @@ GE25–28 are combo ports (RJ45 or SFP). LAG membership: GE9+10, GE14+15 and GE1
 
 Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 
-**Ports in use: 10** (traced 2026-11-22): ports 1–7 and 14–16. The 2.5G hosts live here: gen13 NUCs, nuc-00, DGX Spark.
+**Ports in use: 12** (traced 2026-11-22; ports 8–9 added 2026-12-18): ports 1–9 and 14–16. The 2.5G hosts live here: gen13 NUCs, nuc-00, snuc-01, DGX Spark.
 
 | Port | Hostname | Interface | VLAN | Speed |
 |:-----|:---------|:----------|:-----|:-----:|
@@ -148,8 +148,8 @@ Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 | 5 | nuc-05 | enp0s13f0u1 | 128T |  |
 | 6 | nuc-06 | enp0s13f0u1 | 128T |  |
 | 7 | nuc-00 | eth0 | 12 | 2.5G |
-| 8 |  |  |  |  |
-| 9 |  |  |  |  |
+| 8 | snuc-01 | eth0 | 12 |  |
+| 9 | snuc-01-storage |  |  |  |
 | 10 |  |  |  |  |
 | 11 |  |  |  |  |
 | 12 |  |  |  |  |
@@ -160,6 +160,8 @@ Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 | 17 (SFP+) |  |  |  |  |
 | 18 (SFP+) |  |  |  |  |
 
+> **TODO, revisit:** snuc-01 storage interface (port 9). snuc-01 is the only SNUC, so it will likely go in its own Harvester node group rather than sharing the NUCs' storage network (VLAN 128). If so, it doesn't need a storage interface and port 9 can be freed.
+
 ---
 
 ## MikroTik CSS318-16G-2S+in: NUC switch
@@ -168,7 +170,7 @@ Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 
 Port 16 ↔ NICGIGA port 16 and the empty SFP+ cages are from the photo.
 
-**Ports in use: 14** (traced 2026-11-22): ports 1–13 and 16. The 1G hosts live here: gen10 NUCs (mgmt + storage), nuc-07 and all six NanoKVMs. nuc-07 (port 7) is the spare gen10 NUC that was jarvis; Hermes (jarvis) now runs as a VM on nuc-00.
+**Ports in use: 16 — all RJ45 full** (traced 2026-11-22; 2026-12-18: snuc-01 BMC on 11, gen10 storage NICs moved to 12–14, GLKVM on 15). Only the two SFP+ cages are free. The 1G hosts live here: gen10 NUCs (mgmt + storage), nuc-07, all six NanoKVMs, the GLKVM and the snuc-01 BMC. nuc-07 (port 7) is the spare gen10 NUC that was jarvis; Hermes (jarvis) now runs as a VM on nuc-00.
 
 | Port | Hostname | Interface | VLAN | Speed |
 |:-----|:---------|:----------|:-----|:-----:|
@@ -182,11 +184,11 @@ Port 16 ↔ NICGIGA port 16 and the empty SFP+ cages are from the photo.
 | 8 | nuc-01 | eno1 | 12 | 1G |
 | 9 | nuc-02 | eno1 | 12 | 1G |
 | 10 | nuc-03 | eno1 | 12 | 1G |
-| 11 | nuc-01 | enp0s20f0u4 | 128T | 1G |
-| 12 | nuc-02 | enp0s20f0u4 | 128T | 1G |
-| 13 | nuc-03 | enp0s20f0u4 | 128T | 1G |
-| 14 |  |  |  |  |
-| 15 |  |  |  |  |
+| 11 | snuc-01-bmc | BMC | 12 | |
+| 12 | nuc-03 | enp0s20f0u4 | 128T | 1G |
+| 13 | nuc-02 | enp0s20f0u4 | 128T | 1G |
+| 14 | nuc-01 | enp0s20f0u4 | 128T | 1G |
+| 15 | glkvm | eth0 | 12 | |
 | 16 | NICGIGA:16 | uplink | 12 + 128T | 1G |
 | SFP+1 |  |  |  |  |
 | SFP+2 |  |  |  |  |
@@ -230,7 +232,7 @@ Interface names for the Interface column, from `Scripts/env.d/*.sh` and `Foo/NIC
 | nuc-06 | Harvester (gen13) | onboard Intel i226-V (2.5G), mgmt | enp86s0 | 10.10.15.106 |
 | nuc-06 |  | USB-C ___ (1G?), storage | enp0s13f0u1 | 192.168.128.x |
 
-## Out-of-band (Sipeed NanoKVM)
+## Out-of-band (Sipeed NanoKVM, GL.iNet KVM, BMC)
 
 | KVM | IP | MAC | Attached to |
 | :---- | :--- | :---- | :------------ |
@@ -240,8 +242,10 @@ Interface names for the Interface column, from `Scripts/env.d/*.sh` and `Foo/NIC
 | nuc-04-kvm | 10.10.12.114 | 48:da:35:6f:a9:8c | nuc-04 |
 | nuc-05-kvm | 10.10.12.115 | 48:da:35:6f:06:38 | nuc-05 |
 | nuc-06-kvm | 10.10.12.116 | 48:da:35:6f:9e:17 | nuc-06 |
+| glkvm | 10.10.12.20 | 94:83:c4:b1:ea:43 | spark-e (DGX Spark) · GL.iNet KVM |
+| snuc-01-bmc | 10.10.12.121 | 00:00:01:06:01:6c | snuc-01 · onboard BMC |
 
-All six KVMs plug into the MikroTik (100M, VLAN 12), including the gen13 ones whose NUCs sit on the NICGIGA. The MACs come from `Files/nuc-00/etc/dhcpd.d/dhcpd-kvms.conf`. Check that each KVM is still attached to the NUC its name says after re-racking.
+All six NanoKVMs plug into the MikroTik (100M, VLAN 12), including the gen13 ones whose NUCs sit on the NICGIGA. The GLKVM (port 15) and the snuc-01 BMC (port 11) are on the MikroTik too. The MACs come from `Files/nuc-00/etc/dhcpd.d/dhcpd-kvms.conf`. Check that each KVM is still attached to the NUC its name says after re-racking.
 
 ## Wireless
 
