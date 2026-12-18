@@ -1,6 +1,6 @@
 ---
 scheme_version: 1
-server_url: https://10.10.15.100
+server_url: https://harvester.prime.kubernerdes.com # FQDN: VIP serves the LE wildcard (no IP SANs)
 token: KentuckyHarvester
 os:
   hostname: snuc-01
