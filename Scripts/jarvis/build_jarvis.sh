@@ -43,6 +43,15 @@ CERT_DIR=/etc/nginx/ssl/prime.kubernerdes.com
 echo "### Hostname"
 hostnamectl set-hostname jarvis
 
+echo "### Route to the AWS VPC via ts-onprem (Tailscale subnet router)"
+# jarvis is statically addressed in NetworkManager, so it never gets dhcpd's
+# option 121 route; add it to the connection that holds the default route.
+AWS_VPC_ROUTE="${AWS_VPC_ROUTE:-172.18.0.0/16 10.10.12.14}"
+NM_DEV="$(ip -4 route show default | awk '{print $5; exit}')"
+NM_CONN="$(nmcli -g GENERAL.CONNECTION device show "$NM_DEV")"
+nmcli -g ipv4.routes connection show "$NM_CONN" | grep -qF "${AWS_VPC_ROUTE}" \
+  || { nmcli connection modify "$NM_CONN" +ipv4.routes "$AWS_VPC_ROUTE"; nmcli device reapply "$NM_DEV"; }
+
 echo "### Packages"
 zypper --non-interactive --quiet refresh
 zypper --non-interactive --quiet install --no-recommends \
