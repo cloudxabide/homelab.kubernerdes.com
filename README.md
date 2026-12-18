@@ -1,11 +1,11 @@
 # homelab.kubernerdes.com
 
-Free, as-in beer, software to run infrastructure by SUSE. (*)
+Free, as-in beer, software to run container and virtualization infrastructure by SUSE. (*)
 
 (*) StackState (aka SUSE Observability) does require a license key.
 
 > [!NOTE]
-> This was the last infrastructure project that I built before using AI assistants.  The DNS, PXE, etc.. was all my own experience - but... I brought Claude in to amplify.
+> This repo and associated environment was the last infrastructure project that I built before using AI assistants.  The DNS, PXE, etc.. leveraged my own experience - but... I brought Claude in to amplify the breadth of what is covered.
 
 <table style="background-color: white;">
 <tr>
@@ -24,14 +24,12 @@ Free, as-in beer, software to run infrastructure by SUSE. (*)
 </tr>
 </table>
 
-I am currently (summer 2026) rebuilding my homelab content applying some "lessons learned" from previous attempts.
-
 **Associated Documentation Site:** The Narrative form guide for this repo is located at https://docs.homelab.kubernerdes.com/
 
 What we are working with:
-- start with vanilla installation of all the projects using "community bits"
-- then shift focus to doing the same but using SUSE Prime which involves some slight modifications
-- then.. using the established connection/relationship to the SUSE Prime source, we will create an "air-gapped" installation
+- vanilla installation of all the projects using "community bits"
+- additionally we focus on doing the same but using SUSE Prime which involves some slight modifications
+- and eventually... using the established connection/relationship to the SUSE Prime source, we will create an "air-gapped" installation
 
 > A single-codebase deployment framework for building a Kubernetes homelab using SUSE Rancher, Harvester, and related tooling — across Community, Prime, and Enclave environments.
 
@@ -91,19 +89,19 @@ the Elastic IP, and run 09 + 10 from nuc-00 (details: "First deploy, before Tail
 
 | Environment | Description | Subnet | Domain | Nodes |
 |:-----------:|:------------|:------:|:-------|:------|
-| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00, nuc-00-02 |
-| **Enclave** | SUSE software synced via Hauler, served from a local Harbor registry (air-gapped) | 10.10.13.0/24 | enclave.kubernerdes.com | nuc-01/02/03 |
-| **Community** | SUSE/upstream bits pulled from public registries | 10.10.14.0/24 | community.kubernerdes.com | nuc-01/02/03 |
-| **Prime** | SUSE software pulled from the Prime registry over the internet | 10.10.15.0/24 | prime.kubernerdes.com | nuc-01/02/03 |
+| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00 (+ VMs: nuc-00-02, librenms, litellm, ts-onprem, jarvis) |
+| **Enclave** | SUSE software synced via Hauler, served from a local Harbor registry (air-gapped) | 10.10.13.0/24 | enclave.kubernerdes.com | nuc-01 … nuc-06 |
+| **Community** | SUSE/upstream bits pulled from public registries | 10.10.14.0/24 | community.kubernerdes.com | nuc-01 … nuc-06 |
+| **Prime** | SUSE software pulled from the Prime registry over the internet | 10.10.15.0/24 | prime.kubernerdes.com | nuc-01 … nuc-06 |
 
-All three environments share the `10.10.12.0/22` supernet and have dedicated hardware — they can run simultaneously.
+All three environments share the `10.10.12.0/22` supernet and the same six NUCs, so only one environment runs at a time. Switching environments means rebuilding the Harvester cluster with a different ENVIRONMENT (its /24 and software source).
 
-NUC nodes use `nuc-01/02/03` for all environments; the ENVIRONMENT variable (and DNS domain) differentiates them. 
+NUC nodes are `nuc-01` … `nuc-06` in every environment; the ENVIRONMENT variable (and DNS domain) differentiates them.
 
-Other cluster roles (rancher, observability, apps) follow a digit-prefix scheme:   
-- rancher = $IP_PREFIX.30    
-- observability = $IP_PREFIX.40  
-- apps = $IP_PREFIX.50 (K8s endpoints)  
+Cluster roles (rancher, observability, apps) use fixed last octets (see [IP Assignments](#ip-assignments)):
+- rancher = $IP_PREFIX.30
+- observability = $IP_PREFIX.40
+- apps = $IP_PREFIX.50 (K8s endpoints)
 - apps = $IP_PREFIX.51 (Application endpoints)
 
 ![Environment Overview](Images/Environment_Overview.png)
@@ -122,64 +120,63 @@ Network and hardware diagram (source and how to update it: [Diagram/](Diagram/RE
 ```
 .
 ├── Scripts/
-│   ├── env.sh                    # Master config — sets ENVIRONMENT, sources env.d/
+│   ├── env.sh                    # Master config: sets ENVIRONMENT, IP_PREFIX, VIPs; sources env.d/
 │   ├── env.d/
 │   │   ├── community.sh          # Community-specific vars (public registry sources)
 │   │   ├── prime.sh              # Prime-specific vars (SUSE registry, token)
 │   │   └── enclave.sh            # Enclave-specific vars (Harbor URL, Hauler paths)
 │   │
-│   ├── 00_preflight.sh           # Verify prerequisites before deployment
-│   ├── 02_setup_vault.sh         # Install HashiCorp Vault; initialize PKI engine as homelab root CA
-│   ├── 03_distribute_ca.sh       # Push root CA to all Harvester + RKE2 nodes (retroactive)
-│   ├── 07_post_configure_harvester.sh
-│   ├── 10_install_rancher_manager.sh
-│   ├── 20_install_security.sh
-│   ├── 21_install_observability.sh
-│   ├── 30_deploy_apps.sh
-│   ├── 80_compare_images.sh      # Community vs Prime image comparison (NeuVector)
+│   ├── 07_post_configure_harvester.sh       # Cloud images, StorageClass, VM network, cloud-init templates
+│   ├── 08_create_rancher_vms.sh             # Rancher Manager VMs + Harvester load balancer
+│   ├── 09_install_RKE2_for_rancher_manager.sh  # RKE2 on the Rancher node(s); fetch kubeconfig (onprem|aws)
+│   ├── 10_install_rancher_manager.sh        # cert-manager + Rancher Manager
+│   ├── 20_install_security.sh               # NeuVector on the apps cluster
+│   ├── 21_install_observability.sh          # SUSE Observability
+│   ├── 30_deploy_apps.sh                    # Sample workloads (HexGL, chell-test)
 │   │
 │   ├── install_RKE2.sh           # Install RKE2 on a cluster node; run on each node as root
 │   ├── install_RKE2_postboot.sh  # Post-reboot kubeconfig setup (SL-Micro path)
+│   ├── awsctl                    # AWS side: build|status|stop|start|ssh|destroy (wraps OpenTofu/aws)
+│   ├── wake_host                 # Wake-on-LAN helper
 │   │
-│   ├── nuc-00/                   # Admin host bootstrap scripts
-│   │
-│   └── modules/                  # Environment-specific scripts, invoked only when needed
-│       ├── prime/
-│       │   └── registry_auth.sh
-│       └── enclave/
-│           ├── hauler_sync.sh
-│           └── harbor_setup.sh
+│   ├── modules/common/           # Shared steps: cert-manager install, Let's Encrypt certs
+│   │                             #   (rancher, rancher-aws, observability)
+│   ├── nuc-00/                   # Admin host: infra services, cert deploy hooks, backups
+│   ├── jarvis/                   # Hermes Agent VM build + config migration
+│   └── librenms/                 # LibreNMS (SNMP monitoring) VM install
 │
 ├── Files/
-│   ├── nuc-00/              # Admin host configs (Apache, KVM)
-│   ├── nuc-00-02/           # Infra VM: DNS secondary
-│   ├── CloudConfigurationTemplates/  # cloud-init YAML templates for VMs
-│   │
-│   └── overrides/           # Environment-specific file overrides (applied over common Files/)
-│       ├── prime/           # e.g. Harvester registry mirror → SUSE registry
-│       └── enclave/         # e.g. Harvester registry mirror → local Harbor
-│       # Community has no overrides — it is the base layer
+│   ├── nuc-00/                   # Admin host configs: BIND zones, dhcpd (+ dhcpd.d/ per env),
+│   │                             #   TFTP/iPXE + Harvester PXE configs, Harbor compose override
+│   ├── jarvis/                   # nginx vhost for Hermes
+│   └── CloudConfigurationTemplates/  # cloud-init YAML templates for VMs
 │
-├── Diagram/                 # Network/hardware diagram: inventory.yaml → homelab.png
-├── Ansible/                 # Configuration management
-├── Docs/                    # Operational guides and reference
-├── Images/                  # Architecture diagrams
-└── Hardware.md              # Hardware inventory and IP assignments
+├── OpenTofu/aws/                 # AWS VPC, rancher-01, Tailscale, Route 53 (hybrid placement)
+├── Diagram/                      # Network/hardware diagram: inventory.yaml → homelab.png
+├── DeepDive/                     # Topic write-ups (air-gap, GitOps/Fleet, security demos, upgrades)
+├── Foo/                          # Scratch notes and test scripts
+├── Images/                       # Logos and architecture images
+├── Hardware.md                   # Hardware inventory, power, and cost
+├── Network_Devices.md            # Switch/firewall port maps and cabling
+├── Product_Overview.md           # What each SUSE product does here
+└── PLAN.md                       # Working plan / roadmap
 ```
 
 ---
 
 ## How Environment Switching Works
 
-All environment differences are contained in two places:
+Environment differences live in a few places:
 
-1. **`Scripts/env.d/${ENVIRONMENT}.sh`** — variables that differ between environments (registry URLs, credentials, chart sources). The common `env.sh` sources this file automatically based on the `ENVIRONMENT` variable.
+1. **`Scripts/env.d/${ENVIRONMENT}.sh`**: variables that differ between environments (registry URLs, credentials, chart sources). The common `env.sh` sources this file automatically based on the `ENVIRONMENT` variable, and sets `IP_PREFIX`, the VIPs, and the kubeconfig paths.
 
-2. **`Files/overrides/${ENVIRONMENT}/`** — configuration files that need to differ from the common baseline (e.g., Harvester registry mirror config pointing to Harbor instead of Docker Hub).
+2. **Per-environment files under `Files/nuc-00/`**: one BIND zone per environment (`db.<env>.kubernerdes.com`), one dhcpd include per environment (`etc/dhcpd.d/dhcpd-<env>.conf`), and one Harvester PXE config set per environment and version (`srv/www/htdocs/ipxe/configs/<env>/<version>/`).
 
-The numbered scripts (`02_`, `10_`, `20_`, etc.) contain **no environment conditionals**. They read from `env.sh` and behave correctly for whichever environment is active. This keeps the main scripts readable and avoids branching logic scattered throughout the codebase.
+The numbered scripts (`07_`, `10_`, `20_`, etc.) contain **no environment conditionals**. They read from `env.sh` and behave correctly for whichever environment is active. This keeps the main scripts readable and avoids branching logic scattered throughout the codebase.
 
-Environment-specific *steps* (not just config values) live in `Scripts/modules/`. For example, Enclave requires a Hauler sync before deployment — that step lives in `modules/enclave/hauler_sync.sh` and is invoked explicitly, not hidden inside a common script.
+Product placement (`RANCHER_LOCATION` / `OBS_LOCATION` = `onprem|aws`) is a separate axis from ENVIRONMENT; see the AWS quick start above and [OpenTofu/aws/README.md](OpenTofu/aws/README.md).
+
+Shared, reusable steps live in `Scripts/modules/common/`. Environment-specific *steps* (e.g. Enclave's Hauler sync and Harbor setup, Prime registry auth) are planned for `Scripts/modules/<env>/` and are not in the repo yet.
 
 ### Setting the environment
 
@@ -196,20 +193,19 @@ All IPs are derived from `${IP_PREFIX}` defined in `env.sh`.
 
 | Last Octet | Hostname | Purpose |
 |:----------:|:---------|:--------|
-| .9 | nuc-00-02 | DNS secondary |
-| .10 | nuc-00 | Admin host (Apache + KVM + libvirt) |
+| .30 | rancher | Rancher Manager VIP (Harvester load balancer) |
+| .31-.33 | rancher-01/02/03 | Rancher Manager nodes |
+| .40 | observability | Observability cluster VIP |
+| .41-.43 | observability-01/02/03 | Observability nodes |
+| .50 | apps | Applications cluster VIP (Kubernetes API) |
+| .51 | *.apps | Applications ingress (80/443) |
 | .100 | harvester | Harvester cluster VIP |
-| .101 | nuc-X1 | Harvester node 1 (X=0 prime, 1 enclave, 2 community) |
-| .102 | nuc-X2 | Harvester node 2 |
-| .103 | nuc-X3 | Harvester node 3 |
-| .210 | rancher | Rancher Manager cluster VIP |
-| .211-.213 | rancher-X1/X2/X3 | Rancher Manager nodes |
-| .220 | observability | Observability cluster VIP |
-| .221-.223 | observability-X1/X2/X3 | Observability nodes |
-| .230 | apps | Applications cluster VIP |
-| .231-.233 | apps-X1/X2/X3 | Applications cluster nodes |
+| .101-.106 | nuc-01 … nuc-06 | Harvester nodes |
+| .128-.254 | dhcp-N | DHCP pool (e.g. `apps-*` nodes) |
 
-Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.230`
+Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.51`
+
+Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt, Harbor in Docker Compose as `harbor.<env>`), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
 
 ### Other reserved ranges (keep these from overlapping)
 
@@ -231,7 +227,7 @@ use a VPC range: a local bridge on the same range wins and the traffic never lea
 
 **Prerequisites**
 
-- 3 x NUCs (or similar hardware) for Harvester nodes
+- 6 x NUCs (or similar hardware) for Harvester nodes (3 control-plane + 3 workers; 3 is the minimum)
 - 1 x admin workstation (I use a fourth NUC as `nuc-00`)
 - Internet connectivity (Community and Prime) or pre-synced Hauler store (Enclave)
 - [Hardware Overview](./Hardware.md)
@@ -244,25 +240,28 @@ For Prime and Enclave: SUSE Prime portal access — request a license from your 
 
 1. Build the **Admin Host** (`nuc-00`)
 2. Configure **infra services** on `nuc-00` (DNS, DHCP, TFTP: `Scripts/nuc-00/post_install_infra.sh`) and the `nuc-00-02` DNS secondary VM
-3. *(Enclave only)* Run `modules/enclave/hauler_sync.sh` — sync all artifacts
-4. *(Enclave only)* Run `modules/enclave/harbor_setup.sh` — stand up local registry
-5. *(Prime only)* Run `modules/prime/registry_auth.sh` — configure registry credentials
-6. Build the **Harvester Cluster** (`nuc-01`, `nuc-02`, `nuc-03`) via PXE or USB
-7. Run `02_setup_vault.sh` — install Vault on `nuc-00`, initialize PKI engine as the homelab root CA, publish cert via Apache
-8. Run `07_post_configure_harvester.sh` — cloud images, cloud-init templates, rancher-monitoring add-on
-9. Run `install_RKE2.sh` on each cluster node — fetches and trusts the root CA automatically before installing RKE2
+3. *(Enclave only, planned)* Hauler sync of all artifacts and a local Harbor registry
+4. Build the **Harvester Cluster** (`nuc-01` … `nuc-06`) via PXE (iPXE menu on `nuc-00`) or USB
+5. Run `07_post_configure_harvester.sh`: cloud images, StorageClass, VM network, cloud-init templates, rancher-monitoring add-on
+6. Run `08_create_rancher_vms.sh`: Rancher Manager VMs and their Harvester load balancer (`.30`)
+7. Run `09_install_RKE2_for_rancher_manager.sh`: RKE2 on the Rancher nodes (wraps `install_RKE2.sh` + postboot) and fetches the kubeconfig
+8. Run `10_install_rancher_manager.sh`: cert-manager + Rancher Manager (Let's Encrypt cert via `modules/common/`; Vault ClusterIssuer when Vault is present on `nuc-00`)
+9. Create the observability and apps clusters from Rancher Manager
+10. Run `20_install_security.sh`: NeuVector on the applications cluster
+11. Run `21_install_observability.sh`: SUSE Observability stack
+12. Run `30_deploy_apps.sh`: sample workloads (HexGL, chell-test)
+
+For Rancher in AWS (`RANCHER_LOCATION=aws`), steps 6–7 are replaced by `Scripts/awsctl build`; see the quick start above.
 
 ---
 
 ## Day 2 — Operate
 
-1. Run `10_install_rancher_manager.sh` — deploy cert-manager + Rancher Manager; creates a `vault-homelab` cert-manager ClusterIssuer backed by Vault PKI
-2. Run `20_install_security.sh` — deploy NeuVector on the applications cluster
-3. Run `21_install_observability.sh` — deploy SUSE Observability stack
-4. Run `30_deploy_apps.sh` — deploy sample workloads
-5. Run `80_compare_images.sh` — compare community vs Prime images side-by-side in NeuVector
-
-> **Retroactive CA distribution:** If you add nodes or need to push the root CA to existing nodes, run `03_distribute_ca.sh` from `nuc-00` at any time.
+- Backups: `Scripts/nuc-00/backup_from_admin.sh`, `backup_vm.sh`
+- Certificate renewal hooks on `nuc-00`: `cluster-cert-deploy`, `harvester-cert-deploy`, `jarvis-cert-deploy`
+- Upgrades: [DeepDive/Infrastructre_Upgrade_Procedures.md](DeepDive/Infrastructre_Upgrade_Procedures.md)
+- Security demo: [DeepDive/Security_Demo.md](DeepDive/Security_Demo.md) (Monitor → Protect against `chell-test`)
+- RBAC: TBD
 
 ---
 
