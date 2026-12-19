@@ -1,0 +1,54 @@
+# Patch the homelab: SLES hosts with zypper, SL Micro hosts with
+# transactional-update, rebooting only when a patch needs it.
+#
+#   ansible-playbook patch.yml                          # everything, in order
+#   ansible-playbook patch.yml --limit nuc-00-02        # one host
+#   ansible-playbook patch.yml -e patch_reboot=false    # patch, no reboots
+#   ansible-playbook patch.yml --limit nuc-00 -e patch_reboot=true
+#
+# No "become": each privileged step is "sudo -n <exact command>", so it works
+# both with NOPASSWD: ALL and with a sudoers allow-list such as
+# Files/nuc-00-02/etc/sudoers.d/mansible. Keep the two in step.
+
+- name: Patch infra VMs, one at a time
+  hosts: infra_vms
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Patch
+      ansible.builtin.import_tasks: tasks/patch_host.yml
+
+- name: Patch Rancher nodes, one at a time
+  hosts: rancher
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Patch
+      ansible.builtin.import_tasks: tasks/patch_host.yml
+
+    - name: Wait for rke2-server after the reboot
+      ansible.builtin.command: systemctl is-active rke2-server
+      register: rke2_state
+      until: rke2_state.stdout == 'active'
+      retries: 60
+      delay: 10
+      changed_when: false
+      when: reboot_result is changed
+
+    - name: Wait for the Kubernetes API on this node
+      ansible.builtin.wait_for:
+        port: 6443
+        timeout: 600
+      when: reboot_result is changed
+
+    - name: Give etcd time to rejoin before the next node
+      ansible.builtin.pause:
+        seconds: 60
+      when: reboot_result is changed
+
+- name: Patch the admin host (nuc-00) last
+  hosts: admin
+  gather_facts: false
+  tasks:
+    - name: Patch
+      ansible.builtin.import_tasks: tasks/patch_host.yml

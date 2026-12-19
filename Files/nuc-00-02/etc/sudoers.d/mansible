@@ -1,0 +1,48 @@
+# /etc/sudoers.d/mansible on nuc-00-02 (homelab bastion / DNS secondary)
+# Installed by Scripts/nuc-00-02/configure_sudo_mansible.sh, which validates it
+# with visudo before it goes live. Mode 0440, owner root:root.
+#
+# mansible may run ANY command as root, but with its OWN password; only the
+# commands in MANSIBLE_NOPASSWD (what the Ansible host runs) skip the prompt.
+#
+# Order matters: sudo uses the LAST rule that matches, so the NOPASSWD line
+# must come after the "ALL" line.
+#
+# Ansible note: "become: true" runs "sudo ... /bin/sh -c '<python module>'",
+# which never matches these rules (and allowing /bin/sh would be the same as
+# NOPASSWD: ALL). Playbooks for this host use become: false and call sudo
+# themselves, with the exact command lines below; Ansible/patch.yml does this.
+# Change a command there and here together.
+#
+# Arguments here are exact: "/usr/bin/zypper --non-interactive patch" allows
+# only that command line. There are no wildcards on zypper on purpose:
+# "zypper install <path to a local rpm>" would be root.
+
+# SLES ships "Defaults targetpw" (prompt for ROOT's password); have mansible
+# prompt for its own password instead.
+Defaults:mansible !targetpw
+
+Cmnd_Alias MANSIBLE_PKG = \
+    /usr/bin/zypper --non-interactive refresh, \
+    /usr/bin/zypper --non-interactive patch --auto-agree-with-licenses --with-interactive, \
+    /usr/bin/zypper --non-interactive update, \
+    /usr/bin/zypper --non-interactive list-patches, \
+    /usr/bin/zypper --non-interactive list-updates, \
+    /usr/bin/zypper needs-rebooting, \
+    /usr/bin/zypper ps -s
+
+Cmnd_Alias MANSIBLE_DNS = \
+    /usr/sbin/named-checkconf, \
+    /usr/sbin/rndc status, \
+    /usr/sbin/rndc reload, \
+    /usr/sbin/rndc retransfer *, \
+    /usr/bin/systemctl reload named, \
+    /usr/bin/systemctl restart named
+
+Cmnd_Alias MANSIBLE_POWER = \
+    /usr/bin/systemctl reboot
+
+Cmnd_Alias MANSIBLE_NOPASSWD = MANSIBLE_PKG, MANSIBLE_DNS, MANSIBLE_POWER
+
+mansible ALL=(root) ALL
+mansible ALL=(root) NOPASSWD: MANSIBLE_NOPASSWD

@@ -1,0 +1,73 @@
+# Patch one host. Sets reboot_needed and reboot_result for the caller.
+# Every sudo command line here must match the sudoers allow-list exactly.
+
+- name: Detect a transactional (read-only root) system
+  ansible.builtin.command: findmnt -no OPTIONS /
+  register: root_opts
+  changed_when: false
+
+- name: Record the update method
+  ansible.builtin.set_fact:
+    transactional: "{{ 'ro' in root_opts.stdout.split(',') }}"
+
+# ---- SLES: zypper ----
+- name: Refresh repositories
+  ansible.builtin.command: sudo -n /usr/bin/zypper --non-interactive refresh
+  changed_when: false
+  when: not transactional
+
+- name: Apply patches
+  ansible.builtin.command: >-
+    sudo -n /usr/bin/zypper --non-interactive patch --auto-agree-with-licenses --with-interactive
+  register: zypper_patch
+  # 102 = reboot needed; 103 = zypper updated itself, run again
+  failed_when: zypper_patch.rc not in [0, 102, 103]
+  changed_when: "'Nothing to do' not in zypper_patch.stdout"
+  until: zypper_patch.rc != 103
+  retries: 3
+  delay: 2
+  when: not transactional
+
+- name: Check whether a reboot is needed
+  ansible.builtin.command: sudo -n /usr/bin/zypper needs-rebooting
+  register: zypper_reboot
+  failed_when: zypper_reboot.rc not in [0, 102]
+  changed_when: false
+  when: not transactional
+
+# ---- SL Micro: transactional-update (changes land in a new snapshot) ----
+- name: Apply patches in a new snapshot
+  ansible.builtin.command: sudo -n /usr/sbin/transactional-update --non-interactive patch
+  register: tu_patch
+  changed_when: "'discarding snapshot' not in tu_patch.stdout"
+  when: transactional
+
+- name: Check whether a reboot is needed
+  ansible.builtin.stat:
+    path: /run/reboot-needed
+  register: tu_reboot
+  when: transactional
+
+# ---- Reboot ----
+- name: Record whether a reboot is needed
+  ansible.builtin.set_fact:
+    reboot_needed: >-
+      {{ tu_reboot.stat.exists if transactional else zypper_reboot.rc == 102 }}
+
+- name: Reboot
+  ansible.builtin.reboot:
+    reboot_command: sudo -n /usr/bin/systemctl reboot
+    reboot_timeout: 900
+  register: reboot_result
+  when:
+    - reboot_needed | bool
+    - patch_reboot | default(true) | bool
+    # never reboot the machine running the playbook
+    - inventory_hostname != lookup('ansible.builtin.pipe', 'hostname -s')
+
+- name: Report a reboot that was skipped
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} needs a reboot (skipped: patch_reboot=false or this is the controller)"
+  when:
+    - reboot_needed | bool
+    - reboot_result is skipped
