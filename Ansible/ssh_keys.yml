@@ -1,0 +1,40 @@
+# Rotate the SSH keys authorized for the connecting user (mansible) on every host.
+#
+#   ansible-playbook ssh_keys.yml                        # add the new key
+#   ansible-playbook ssh_keys.yml -e remove_old_keys=true   # then remove the old ones
+#
+# Keys are read from the controller's ~/.ssh. Removal refuses to run unless
+# this play connected with the new key, so it can't lock you out of a host.
+# Uses only built-in modules (ansible.posix is not installed on nuc-00).
+
+- name: Rotate authorized SSH keys
+  hosts: all
+  gather_facts: false
+  vars:
+    ssh_key_new: id_ed25519-kubernerdes
+    ssh_keys_old: [id_rsa-kubernerdes, id_ecdsa-kubernerdes]
+    remove_old_keys: false
+  tasks:
+    - name: Authorize the new key
+      ansible.builtin.lineinfile:
+        path: ~/.ssh/authorized_keys
+        line: "{{ lookup('ansible.builtin.file', '~/.ssh/' + ssh_key_new + '.pub') }}"
+        create: true
+        mode: "0600"
+
+    - name: Check that this play connected with the new key
+      ansible.builtin.assert:
+        that: (ansible_ssh_private_key_file | default('')) is search(ssh_key_new + '$')
+        fail_msg: >-
+          Not removing old keys: connected with
+          {{ ansible_ssh_private_key_file | default('the default key') }}, not {{ ssh_key_new }}.
+          Point the inventory at ~/.ssh/{{ ssh_key_new }} first.
+      when: remove_old_keys | bool
+
+    - name: Remove the old keys (matched on the key itself, whatever the comment)
+      ansible.builtin.lineinfile:
+        path: ~/.ssh/authorized_keys
+        regexp: "{{ lookup('ansible.builtin.file', '~/.ssh/' + item + '.pub').split()[1] | regex_escape }}"
+        state: absent
+      loop: "{{ ssh_keys_old }}"
+      when: remove_old_keys | bool
