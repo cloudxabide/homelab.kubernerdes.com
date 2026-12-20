@@ -666,6 +666,7 @@ else
 
     if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
       # Image in the default domain: VMs built from it get disks there too.
+      # Display name is copied into a label: only [A-Za-z0-9._-], max 63 chars.
       # Specs are largely immutable, so existing images are left alone.
       img_sc="${STORAGE_DOMAIN_DEFAULT_CLASS}"
       resource_name="${resource_name}-${img_sc}"
@@ -673,7 +674,7 @@ else
         echo "    Image ${resource_name}: exists — leaving as-is"; continue
       fi
       echo "    Importing image: ${basename_file} (resource: ${resource_name}, domain ${img_sc})"
-      jq -n --arg name "${resource_name}" --arg sc "${img_sc}" --arg disp "${basename_file} (${img_sc})" \
+      jq -n --arg name "${resource_name}" --arg sc "${img_sc}" --arg disp "${basename_file%.qcow2}-${img_sc}" \
         --arg url "${image_url}" --argjson params "$(domain_image_params "${img_sc}")" \
         '{apiVersion: "harvesterhci.io/v1beta1", kind: "VirtualMachineImage",
           metadata: {name: $name, namespace: "default", annotations: {"harvesterhci.io/storageClassName": $sc}},
