@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN homelab.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026121801 ; Serial
+            2026121901 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -21,6 +21,8 @@ truenas		 IN 	A	10.10.12.7
 ; Infra Hosts
 nuc-00-02	IN	A	10.10.12.9
 nuc-00		IN	A	10.10.12.10
+snuc-01		IN	A	10.10.12.11	; SUSE Multi-Linux Manager (SLES 15 SP7)
+mlm		IN	CNAME	snuc-01.homelab.kubernerdes.com.
 librenms	IN	A	10.10.12.12
 litellm		IN	A	10.10.12.13
 ts-onprem	IN	A	10.10.12.14

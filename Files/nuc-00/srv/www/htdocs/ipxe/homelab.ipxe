@@ -1,0 +1,51 @@
+#!ipxe
+###############################################################################
+# Homelab OS menu: hosts that are not Harvester nodes (10.10.12.0/24)
+###############################################################################
+#
+# dhcpd-hosts.conf points a host here (filename .../ipxe/homelab.ipxe).
+# The default, after 10 s, is local disk, so a PXE-first boot order is safe.
+#
+# SLES 15 SP7 media: the Full ISO, loop-mounted on nuc-00 (line in /etc/fstab):
+#   /srv/www/htdocs/images/SLE-15-SP7-Full-x86_64-GM-Media1.iso
+#     -> /srv/www/htdocs/OS/SLE-15-SP7-Full-x86_64-GM-Media1
+# AutoYaST profiles: /srv/www/htdocs/ipxe/autoyast/<host>.xml
+###############################################################################
+
+set ipxe_url http://10.10.12.10/ipxe
+set sles157 http://10.10.12.10/OS/SLE-15-SP7-Full-x86_64-GM-Media1
+
+:start
+menu Homelab OS Menu (${hostname})
+item --gap --                   --------------------------------------------
+item --key l local              Boot from local disk (default in 10s)
+item --gap --                   --------------Install (ERASES DISK)---------
+item snuc-01-sles157            snuc-01: SLES 15 SP7 for Multi-Linux Manager (AutoYaST)
+item --gap --                   --------------------------------------------
+item --key r reboot             Reboot system
+item --key s shell              Drop to iPXE shell
+choose --timeout 10000 --default local target || goto local
+goto ${target}
+
+# snuc-01 is headless: serial console on ttyS4 (BMC SOL), kept after install
+# by the AutoYaST profile's bootloader append.
+:snuc-01-sles157
+echo Installing SLES 15 SP7 on snuc-01 (unattended, erases /dev/nvme0n1)...
+kernel ${sles157}/boot/x86_64/loader/linux initrd=initrd install=${sles157} autoyast=${ipxe_url}/autoyast/snuc-01.xml ifcfg=*=dhcp self_update=0 console=tty0 console=ttyS4,115200n8
+initrd ${sles157}/boot/x86_64/loader/initrd
+boot || goto failed
+
+:local
+echo Booting from local disk...
+sanboot --no-describe --drive 0x80 || exit
+
+:reboot
+reboot
+
+:shell
+shell
+
+:failed
+echo Boot failed. Press any key for the iPXE shell.
+prompt
+shell

@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN prime.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026121801 ; Serial
+            2026121901 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -36,7 +36,6 @@ nuc-04		IN	A	10.10.15.104
 nuc-05		IN	A	10.10.15.105
 nuc-06		IN	A	10.10.15.106
 nuc-07		IN	A	10.10.15.107
-snuc-01		IN	A	10.10.15.111
 
 ; DHCP CIDR 10.10.15.0/24
 dhcp-128    IN      A       10.10.15.128

@@ -1,6 +1,6 @@
 $TTL 2D
 12.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.homelab.kubernerdes.com. (
-                        2026121402	; serial
+                        2026121901	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -15,6 +15,7 @@ $TTL 2D
 7	IN	PTR	truenas.homelab.kubernerdes.com.
 9	IN	PTR	nuc-00-02.homelab.kubernerdes.com.
 10	IN	PTR	nuc-00.homelab.kubernerdes.com.
+11	IN	PTR	snuc-01.homelab.kubernerdes.com.
 12	IN	PTR	librenms.homelab.kubernerdes.com.
 13	IN	PTR	litellm.homelab.kubernerdes.com.
 14	IN	PTR	ts-onprem.homelab.kubernerdes.com.
@@ -27,6 +28,7 @@ $TTL 2D
 114	IN	PTR	nuc-04-kvm.homelab.kubernerdes.com.
 115	IN	PTR	nuc-05-kvm.homelab.kubernerdes.com.
 116	IN	PTR	nuc-06-kvm.homelab.kubernerdes.com.
+121	IN	PTR	snuc-01-bmc.homelab.kubernerdes.com.
 
 ; Load Balancer for Kubernetes Cluster(s) - one LB per K8s Cluster (sometimes paired)
 
