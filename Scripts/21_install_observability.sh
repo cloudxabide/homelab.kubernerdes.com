@@ -29,6 +29,12 @@ set -euo pipefail
 # OBS_VM_NAMESPACE / OBS_VM_LABEL_KEY / OBS_VM_LABEL_VALUE if the VMs live
 # elsewhere or carry different labels.
 #
+# Storage domains (onprem): observability runs in OBS_NODE_GEN (gen13). Before
+# the install the script checks that the VMs, their disks and the guest's
+# default StorageClass are all in that domain, and stops if not (the
+# Rancher machine pool needs Node Scheduling nuc-gen=gen13 and a -gen13-3r
+# image). After the install it checks the chart's volumes landed there too.
+#
 # Reference:
 #   https://docs.stackstate.com/
 
@@ -182,6 +188,72 @@ EOF
 fi
 
 # ---------------------------------------------------------------------------
+# Storage domains (onprem; see DeepDive/Storage_Domains.md)
+# Observability is a workload, so VMs, root disks and data live in one
+# domain, OBS_NODE_GEN (gen13). This script sets no storage itself, but:
+#   - the VMs come from Rancher's machine pool: its Node Scheduling must
+#     require homelab.kubernerdes.com/nuc-gen=OBS_NODE_GEN, and its image
+#     must end in -<gen>-... (the image's class sets the root disk's domain)
+#   - every chart PVC goes through the guest's default StorageClass (Harvester
+#     CSI), backed by its hostStorageClass parameter or Harvester's default
+#     class. In strict mode a class with no domain leaves every volume Pending.
+# Stops on a mismatch unless OBS_IGNORE_STORAGE_DOMAINS=1.
+# ---------------------------------------------------------------------------
+OBS_NODE_GEN="${OBS_NODE_GEN:-gen13}"
+# obs_domain_check: prints findings; returns 1 if anything is outside OBS_NODE_GEN
+obs_domain_check() {
+  local bad=0 vmi node g pvc sc tag gsc prov host htag
+  while read -r vmi node; do
+    [[ -z "${vmi}" ]] && continue
+    g=$("${HK[@]}" get node "${node}" -o jsonpath='{.metadata.labels.homelab\.kubernerdes\.com/nuc-gen}' 2>/dev/null || true)
+    if [[ "${g}" == "${OBS_NODE_GEN}" ]]; then echo "    VM ${vmi}: on ${node} (${g}) — ok"
+    else echo "    VM ${vmi}: on ${node} (${g:-?}), not ${OBS_NODE_GEN}" >&2; bad=1; fi
+  done < <("${HK[@]}" get vmi -n "${OBS_VM_NAMESPACE}" -l "${OBS_VM_LABEL_KEY}=${OBS_VM_LABEL_VALUE}" \
+             -o jsonpath='{range .items[*]}{.metadata.name} {.status.nodeName}{"\n"}{end}')
+  # every Harvester volume in the VM namespace: root disks and guest CSI volumes
+  while read -r pvc sc; do
+    [[ -z "${pvc}" ]] && continue
+    tag=$("${HK[@]}" get storageclass "${sc}" -o jsonpath='{.parameters.nodeSelector}' 2>/dev/null || true)
+    if [[ "${tag}" == "${OBS_NODE_GEN}" ]]; then echo "    volume ${pvc}: ${sc} (${tag}) — ok"
+    else echo "    volume ${pvc}: ${sc} (domain ${tag:-none}), not ${OBS_NODE_GEN}" >&2; bad=1; fi
+  done < <("${HK[@]}" get pvc -n "${OBS_VM_NAMESPACE}" \
+             -o jsonpath='{range .items[*]}{.metadata.name} {.spec.storageClassName}{"\n"}{end}')
+  # guest default class -> Harvester host class -> domain
+  gsc=$(kubectl get storageclass -o jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name}{"\n"}{end}' | head -1)
+  if [[ -z "${gsc}" ]]; then
+    echo "    guest cluster has no default StorageClass: the chart's PVCs would stay Pending" >&2; bad=1
+  else
+    prov=$(kubectl get storageclass "${gsc}" -o jsonpath='{.provisioner}')
+    host=$(kubectl get storageclass "${gsc}" -o jsonpath='{.parameters.hostStorageClass}')
+    [[ -z "${host}" ]] && host=$("${HK[@]}" get storageclass -o jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name}{"\n"}{end}' | head -1)
+    htag=$("${HK[@]}" get storageclass "${host}" -o jsonpath='{.parameters.nodeSelector}' 2>/dev/null || true)
+    if [[ "${prov}" == "driver.harvesterhci.io" && "${htag}" == "${OBS_NODE_GEN}" ]]; then
+      echo "    guest default class ${gsc} -> Harvester ${host} (${htag}) — ok"
+    else
+      echo "    guest default class ${gsc} (${prov}) -> Harvester ${host:-?} (domain ${htag:-none}), not ${OBS_NODE_GEN}" >&2; bad=1
+    fi
+  fi
+  return "${bad}"
+}
+
+if [[ "${OBS_LOCATION}" == "onprem" && -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
+  echo "==> Storage domain check (observability belongs in ${OBS_NODE_GEN})"
+  if ! obs_domain_check; then
+    cat >&2 <<EOF
+ERROR: observability is (partly) outside storage domain ${OBS_NODE_GEN}. Fix it in Rancher
+       (cluster ${OBS_RANCHER_CLUSTER_NAME} -> machine pool -> Harvester config), then re-provision:
+         - Node Scheduling: required, homelab.kubernerdes.com/nuc-gen In ${OBS_NODE_GEN}
+         - Image: one ending -${OBS_NODE_GEN}-3r (its class sets the root disk's domain)
+       and keep the guest's default StorageClass on Harvester's default (${STORAGE_DOMAIN_DEFAULT_CLASS:-?})
+       or set its hostStorageClass to a ${OBS_NODE_GEN} class.
+       Override (not recommended): OBS_IGNORE_STORAGE_DOMAINS=1
+EOF
+    [[ "${OBS_IGNORE_STORAGE_DOMAINS:-0}" == "1" ]] || exit 1
+    echo "    OBS_IGNORE_STORAGE_DOMAINS=1 — continuing anyway" >&2
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # cert-manager (required by Observability)
 # ---------------------------------------------------------------------------
 "${SCRIPT_DIR}/modules/common/install_cert_manager.sh"
@@ -219,6 +291,25 @@ helm upgrade --install suse-observability \
   --values "${VALUES_DIR}/suse-observability-values/templates/baseConfig_values.yaml" \
   --values "${VALUES_DIR}/suse-observability-values/templates/sizing_values.yaml" \
   --values "${VALUES_DIR}/suse-observability-values/templates/affinity_values.yaml"
+
+# Storage domains: the chart's PVCs become Harvester volumes in the VM
+# namespace; check they bound and landed in OBS_NODE_GEN. Not fatal.
+if [[ "${OBS_LOCATION}" == "onprem" && -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
+  echo "==> Waiting for the chart's PVCs to bind (up to 10 min)..."
+  for _ in $(seq 1 60); do
+    pending=$(kubectl -n suse-observability get pvc --no-headers 2>/dev/null | awk '$2!="Bound"' | wc -l)
+    total=$(kubectl -n suse-observability get pvc --no-headers 2>/dev/null | wc -l)
+    [[ "${total}" -gt 0 && "${pending}" -eq 0 ]] && break
+    sleep 10
+  done
+  echo "    ${total:-0} PVCs, ${pending:-?} not bound"
+  if [[ "${pending:-1}" -gt 0 ]]; then
+    echo "WARN: PVCs still Pending; in strict mode that usually means their Harvester class has" >&2
+    echo "      no domain. kubectl -n suse-observability describe pvc; Scripts/harvester-storage-where" >&2
+  fi
+  echo "==> Storage domain check after install"
+  obs_domain_check || echo "WARN: some observability storage is outside ${OBS_NODE_GEN} (see above)" >&2
+fi
 
 if REVISIT_TIME=$(date -d '+20 minutes' '+%H:%M %Z' 2>/dev/null) || REVISIT_TIME=$(date -v+20M '+%H:%M %Z' 2>/dev/null); then
   echo "NOTE: Observability takes 15-20 minutes to fully stabilize. Revisit around ${REVISIT_TIME}."

@@ -29,6 +29,7 @@ Storage is enforced by Longhorn; VM placement is not (Harvester has no cluster-w
 - **Key** `homelab.kubernerdes.com/nuc-gen`, **operator** `In`, **value** `gen13` (or `gen10`).
 - **Harvester UI:** VM → *Node Scheduling* → "Run VM on node(s) matching scheduling rules" → required. Save it in a VM template.
 - **Rancher-provisioned clusters** (observability, apps; Harvester node driver): in each machine pool's Harvester config, *Node Scheduling* → required rule as above, *and* an image ending `-gen13-3r` (or `-gen13-1r` if one is added) for the root disk.
+- **SUSE Observability** (`OBS_NODE_GEN=gen13`): `21_install_observability.sh` checks, before installing, that its VMs run on gen13, that their disks and the Harvester volumes behind the guest cluster's default class are all in gen13, and stops if not. After installing it checks the chart's volumes landed in gen13 too. (Harvester's own monitoring is different: platform infrastructure, so it's on gen10.)
 - **Rancher Manager VMs:** `08_create_rancher_vms.sh` pins each to its node (`RANCHER_VM_PLACEMENT`) and refuses to run unless the image's class is in the gen10 domain.
 
 A VM that ends up on the wrong generation still keeps its disk in the right domain (strict mode). Only its CPU and memory are on the wrong side, reading its disk over the storage network.

@@ -81,6 +81,8 @@ export LONGHORN_STRICT_SELECTORS="true"
 # operator) is platform infrastructure: its volumes and pods go on the control plane.
 export MONITORING_STORAGE_CLASS="gen10-3r"
 export MONITORING_NODE_GEN="gen10"
+# SUSE Observability is a workload: its VMs, disks and data stay on the workers (21_install_observability.sh checks)
+export OBS_NODE_GEN="gen13"
 export LOCAL_STORAGE_CLASS="gen10-1r"            # 1 replica, best-effort locality (strict-local is rejected by Harvester)
 export RANCHER_IMAGE_FILE="SL-Micro.x86_64-6.2-Base-qcow-GM.qcow2"
 export RANCHER_IMAGE_NAME="sl-micro-x86-64-6-2-gen10-1r"
