@@ -119,7 +119,38 @@ if [[ "${OBS_LOCATION}" == "onprem" ]]; then
     exit 1
   fi
 
-  echo "==> Harvester IP pool ${OBS_IPPOOL_NAME} (${OBS_VIP}) and load balancer ${OBS_LB_NAME}"
+  # Reuse what's already there (e.g. made by hand in the UI): Harvester rejects
+  # a second pool overlapping OBS_VIP, and a single-address pool's IP can only
+  # be allocated to one load balancer.
+  existing_pool=$("${HK[@]}" get ippools.loadbalancer.harvesterhci.io -o json | python3 -c '
+import ipaddress, json, sys
+vip = ipaddress.ip_address(sys.argv[1])
+for p in json.load(sys.stdin)["items"]:
+    for r in p["spec"].get("ranges", []):
+        net = ipaddress.ip_network(r["subnet"], strict=False)
+        lo = ipaddress.ip_address(r["rangeStart"]) if r.get("rangeStart") else net.network_address
+        hi = ipaddress.ip_address(r["rangeEnd"]) if r.get("rangeEnd") else net.broadcast_address
+        if lo <= vip <= hi:
+            print(p["metadata"]["name"]); sys.exit(0)
+' "${OBS_VIP}")
+  if [[ -n "${existing_pool}" ]]; then
+    OBS_IPPOOL_NAME="${existing_pool}"
+    echo "==> Harvester IP pool ${OBS_IPPOOL_NAME} already covers ${OBS_VIP} — reusing it"
+  fi
+  existing_lb=$("${HK[@]}" get loadbalancers.loadbalancer.harvesterhci.io -n "${OBS_VM_NAMESPACE}" -o json \
+    | jq -r --arg ip "${OBS_VIP}" --arg pool "${OBS_IPPOOL_NAME}" \
+        '.items[] | select(.status.address == $ip or .spec.ipPool == $pool) | .metadata.name' | head -1)
+  if [[ -n "${existing_lb}" ]]; then
+    OBS_LB_NAME="${existing_lb}"
+    ports=$("${HK[@]}" get loadbalancer "${OBS_LB_NAME}" -n "${OBS_VM_NAMESPACE}" -o jsonpath='{.spec.listeners[*].port}')
+    echo "==> Harvester load balancer ${OBS_LB_NAME} already serves ${OBS_VIP} — reusing it as-is (listeners: ${ports:-none})"
+    for p in 80 443; do
+      [[ " ${ports} " == *" ${p} "* ]] || echo "WARN: ${OBS_LB_NAME} has no listener on ${p}; the UI at ${OBS_HOSTNAME} needs 80/443" >&2
+    done
+  fi
+
+  if [[ -z "${existing_pool}" ]]; then
+  echo "==> Harvester IP pool ${OBS_IPPOOL_NAME} (${OBS_VIP})"
   "${HK[@]}" apply -f - <<EOF
 apiVersion: loadbalancer.harvesterhci.io/v1beta1
 kind: IPPool
@@ -133,7 +164,10 @@ spec:
       rangeEnd: ${OBS_VIP}
   selector: {}
 EOF
+  fi
 
+  if [[ -z "${existing_lb}" ]]; then
+  echo "==> Harvester load balancer ${OBS_LB_NAME} on pool ${OBS_IPPOOL_NAME}"
   "${HK[@]}" apply -f - <<EOF
 apiVersion: loadbalancer.harvesterhci.io/v1beta1
 kind: LoadBalancer
@@ -171,6 +205,7 @@ spec:
       backendPort: 9345
       protocol: TCP
 EOF
+  fi
 
   # An LB with no matching backends still gets an address, so check both.
   LB_ADDR="" LB_BACKENDS=""
