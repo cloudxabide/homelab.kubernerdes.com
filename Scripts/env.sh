@@ -206,15 +206,18 @@ export REPO_BASE="http://${ADMIN_IP}/homelab.kubernerdes.com"
 # Harvester cluster
 # ---------------------------------------------------------------------------
 export HARVESTER_TOKEN="KentuckyHarvester"
-export HARVESTER_PASSWORD="Passw0rd01"
+export HARVESTER_PASSWORD="Passw0rd01##"
 export HARVESTER_VIP="${IP_PREFIX}.100"
 export HARVESTER_HOSTNAME="harvester.${BASE_DOMAIN}"
 # Let's Encrypt account email (expiry notices). The certificate itself is
 # enabled per environment with HARVESTER_CERT=letsencrypt in env.d/.
-export ACME_EMAIL="${ACME_EMAIL:-cloudxabide@gmail.com}"
+export ACME_EMAIL="${ACME_EMAIL:-cxa@example.com}"
 export NUC01_IP="${IP_PREFIX}.101"
 export NUC02_IP="${IP_PREFIX}.102"
 export NUC03_IP="${IP_PREFIX}.103"
+export NUC04_IP="${IP_PREFIX}.104"
+export NUC05_IP="${IP_PREFIX}.105"
+export NUC06_IP="${IP_PREFIX}.106"
 
 # ---------------------------------------------------------------------------
 # RKE2 cluster — Rancher Manager
