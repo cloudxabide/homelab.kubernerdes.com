@@ -18,6 +18,8 @@ set -euo pipefail
 #      SLES_REGCODE   SUSE Linux Enterprise Server 15 SP7 (on SLES the OS has
 #                     its own subscription; only on SL Micro is it bundled)
 #      MLM_REGCODE    "SUSE Multi-Linux Manager Server Extension for SLE"
+#      SNMP_COMMUNITY read-only community for LibreNMS (10.10.12.12 only;
+#                     UDP 161 is opened in firewalld for that address alone)
 #
 # 3. Deploy MLM itself under its role name, not the node name. It asks for
 #    the admin and database passwords, so it isn't run from here:
@@ -32,6 +34,7 @@ set -euo pipefail
 
 MLM_VERSION="${MLM_VERSION:-5.2}"
 MLM_FQDN="${MLM_FQDN:-mlm.homelab.kubernerdes.com}"
+LIBRENMS_IP="${LIBRENMS_IP:-10.10.12.12}"   # only SNMP client allowed
 ARCH=x86_64
 SLES_VERSION=15.7
 
@@ -86,6 +89,29 @@ case "$rc" in 0|102) ;; *) echo "zypper patch failed (rc=$rc)"; exit "$rc";; esa
 
 echo "### MLM tools"
 zypper --non-interactive install mgradm mgrctl
+
+echo "### SNMP: read-only for LibreNMS (${LIBRENMS_IP}) only"
+if grep -q "^rocommunity .* ${LIBRENMS_IP}\$" /etc/snmp/snmpd.conf 2>/dev/null; then
+  echo "already configured"
+else
+  ask SNMP_COMMUNITY "SNMP read-only community for LibreNMS"
+  zypper --non-interactive install net-snmp
+  [ -f /etc/snmp/snmpd.conf.orig ] || cp -p /etc/snmp/snmpd.conf /etc/snmp/snmpd.conf.orig
+  cat > /etc/snmp/snmpd.conf <<CONF
+# snmpd on snuc-01 (SUSE Multi-Linux Manager): read-only for LibreNMS only.
+# Written by Scripts/snuc-01/build_snuc-01.sh; stock config in snmpd.conf.orig.
+syslocation homelab · snuc-01 (SNUC EES24e2Fr8) · SUSE Multi-Linux Manager
+syscontact  homelab admin
+rocommunity ${SNMP_COMMUNITY} ${LIBRENMS_IP}
+rocommunity ${SNMP_COMMUNITY} 127.0.0.1
+CONF
+  chmod 0600 /etc/snmp/snmpd.conf
+  unset SNMP_COMMUNITY
+fi
+systemctl enable --now snmpd
+firewall-cmd -q --permanent --zone=public \
+  --add-rich-rule="rule family=\"ipv4\" source address=\"${LIBRENMS_IP}/32\" port port=\"161\" protocol=\"udp\" accept" || true
+firewall-cmd -q --reload
 
 echo "### DNS check for ${MLM_FQDN}"
 getent hosts "${MLM_FQDN}" || echo "WARNING: ${MLM_FQDN} does not resolve" >&2
