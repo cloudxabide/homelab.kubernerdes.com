@@ -5,7 +5,7 @@ The prime (and community) Harvester cluster has two hardware generations:
 | Domain | Nodes | Role | Holds |
 |:--|:--|:--|:--|
 | `gen13` | nuc-04, nuc-05, nuc-06 | workers | **everything by default**: VMs, their disks, images, monitoring |
-| `gen10` | nuc-01, nuc-02, nuc-03 | control plane | only what is placed there on purpose (Rancher Manager etcd VMs) |
+| `gen10` | nuc-01, nuc-02, nuc-03 | control plane | only what is placed there on purpose: platform services (Harvester's monitoring) and Rancher Manager etcd VMs |
 
 **Rule:** a volume's replicas, and the VM using it, stay inside one domain. Nothing spans both generations.
 
@@ -14,12 +14,13 @@ The prime (and community) Harvester cluster has two hardware generations:
 1. **Longhorn node tags = generation.** `07_post_configure_harvester.sh` tags every Longhorn node with its gen (`gen10` / `gen13`), from `NODES_<gen>` in `env.d/<env>.sh`.
 2. **The class name says where the data lives.** One StorageClass per domain, `<gen>-<replicas>r`, with Longhorn `nodeSelector: "<gen>"`:
    - `gen13-3r` — 3 replicas, one on each gen13 node. **The default class.**
+   - `gen10-3r` — 3 replicas, one on each gen10 node, for platform services (monitoring).
    - `gen10-1r` — 1 replica, best-effort locality, for etcd VMs (etcd replicates itself).
 
    Defined in one line, `STORAGE_DOMAIN_CLASSES` in `env.d/<env>.sh` (`<class>:<tag>:<replicas>:<dataLocality>`).
 3. **Strict mode** (`LONGHORN_STRICT_SELECTORS=true`): Longhorn's `allow-empty-node-selector-volume` and `allow-empty-disk-selector-volume` are set to `false`. Every node is tagged, so a volume **without** a domain (e.g. the stock `harvester-longhorn` class) can't place replicas anywhere. It fails loudly instead of spreading across generations.
 4. **Images carry their domain.** A VM root disk is created on the *image's* own hidden `lh-<uid>` class, built from the image's `storageClassParameters`, not on the class picked in the UI. So `07` imports every image with its domain's parameters (including `nodeSelector`), and names it after the class: `<image>-gen13-3r`, `sl-micro-x86-64-6-2-gen10-1r`. **Pick the image with the suffix of the domain you want.**
-5. **Monitoring.** Harvester's rancher-monitoring add-on hard-codes `storageClassName: harvester-longhorn`. `07` rewrites those values to the default class and recreates its volumes there.
+5. **Monitoring is platform infrastructure, so it lives on gen10.** Harvester's rancher-monitoring add-on hard-codes `storageClassName: harvester-longhorn` and sets no node selector. `07` rewrites every `storageClassName` to `MONITORING_STORAGE_CLASS` (`gen10-3r`) and pins Prometheus, Alertmanager, Grafana, kube-state-metrics and the operator to `nuc-gen=MONITORING_NODE_GEN` (`gen10`); node-exporter still runs on every node. Volumes on another class are recreated on the new one.
 
 ## VMs: put them in the same domain
 

@@ -446,10 +446,15 @@ EOF
 
   if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
     echo "==> Default StorageClass -> ${STORAGE_DOMAIN_DEFAULT_CLASS}"
+    # Harvester's webhook rejects a second default ("reset it first"), so
+    # clear every other default before setting the new one.
     for sc in $(kubectl get storageclass -o name); do
-      want=false; [[ "${sc}" == "storageclass.storage.k8s.io/${STORAGE_DOMAIN_DEFAULT_CLASS}" ]] && want=true
-      kubectl annotate "${sc}" storageclass.kubernetes.io/is-default-class="${want}" --overwrite >/dev/null
+      [[ "${sc}" == "storageclass.storage.k8s.io/${STORAGE_DOMAIN_DEFAULT_CLASS}" ]] && continue
+      kubectl annotate "${sc}" storageclass.kubernetes.io/is-default-class=false --overwrite >/dev/null
     done
+    kubectl annotate storageclass "${STORAGE_DOMAIN_DEFAULT_CLASS}" \
+      storageclass.kubernetes.io/is-default-class=true --overwrite >/dev/null
+    echo "    default: $(kubectl get storageclass -o jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name} {end}')"
   fi
 
   if [[ "${LONGHORN_STRICT_SELECTORS:-false}" == "true" ]]; then
@@ -549,35 +554,73 @@ if [[ -n "${STORAGE_NETWORK_VLAN:-}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Storage domains, part 3: rancher-monitoring's values hard-code
-# storageClassName: harvester-longhorn (Prometheus, Alertmanager, Grafana),
-# which has no domain. Point them at the default domain class; volumes it
-# already made on another class are deleted while the add-on is off (on a
-# fresh build that's minutes of metrics), and come back on the new class.
+# Storage domains, part 3: rancher-monitoring is platform infrastructure.
+# Its values hard-code storageClassName: harvester-longhorn (no domain) and
+# set no node selector. Point every storageClassName at
+# MONITORING_STORAGE_CLASS (default: the default domain class) and pin the
+# stateful parts to MONITORING_NODE_GEN (node-exporter stays everywhere).
+# Volumes already made on another class are deleted while the add-on is off
+# (on a fresh build that's minutes of metrics) and come back on the new one.
+# Needs python3 + PyYAML (present on nuc-00).
 # ---------------------------------------------------------------------------
 MON_NS=cattle-monitoring-system
-if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
+MON_SC="${MONITORING_STORAGE_CLASS:-${STORAGE_DOMAIN_DEFAULT_CLASS:-}}"
+if [[ -n "${MON_SC}" ]]; then
   values=$(kubectl -n "${MON_NS}" get addon rancher-monitoring -o jsonpath='{.spec.valuesContent}')
-  stray_pvcs=$(kubectl -n "${MON_NS}" get pvc -o json | jq -r --arg sc "${STORAGE_DOMAIN_DEFAULT_CLASS}" \
+  vdir=$(mktemp -d)
+  printf '%s' "${values}" > "${vdir}/old.yaml"
+  MON_SC="${MON_SC}" MON_GEN="${MONITORING_NODE_GEN:-}" python3 - "${vdir}" <<'PY'
+import os, sys, yaml
+d = sys.argv[1]
+old = yaml.safe_load(open(f"{d}/old.yaml")) or {}
+new = yaml.safe_load(open(f"{d}/old.yaml")) or {}
+sc, gen = os.environ["MON_SC"], os.environ.get("MON_GEN", "")
+def walk(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "storageClassName" and isinstance(v, str):
+                o[k] = sc
+            else:
+                walk(v)
+    elif isinstance(o, list):
+        for i in o:
+            walk(i)
+walk(new)
+if gen:
+    sel = {"homelab.kubernerdes.com/nuc-gen": gen}
+    for path in (("prometheus", "prometheusSpec"), ("alertmanager", "alertmanagerSpec"),
+                 ("grafana",), ("kube-state-metrics",), ("prometheusOperator",)):
+        node = new
+        for p in path:
+            node = node.setdefault(p, {})
+        node["nodeSelector"] = dict(sel)   # own copy: no YAML anchors in the values
+open(f"{d}/new.yaml", "w").write(yaml.safe_dump(new, sort_keys=False, default_flow_style=False))
+open(f"{d}/changed", "w").write("yes" if new != old else "no")
+PY
+  changed=$(cat "${vdir}/changed"); new_values=$(cat "${vdir}/new.yaml"); rm -rf "${vdir}"
+  stray_pvcs=$(kubectl -n "${MON_NS}" get pvc -o json | jq -r --arg sc "${MON_SC}" \
     '.items[] | select(.spec.storageClassName != $sc) | .metadata.name')
-  if grep -qE "storageClassName: (harvester-longhorn|longhorn)\$" <<< "${values}" || [[ -n "${stray_pvcs}" ]]; then
-    echo "==> Moving rancher-monitoring storage to ${STORAGE_DOMAIN_DEFAULT_CLASS}"
+  if [[ "${changed}" == "yes" || -n "${stray_pvcs}" ]]; then
+    echo "==> rancher-monitoring: volumes on ${MON_SC}${MONITORING_NODE_GEN:+, pods on nuc-gen=${MONITORING_NODE_GEN}}"
     wait_for "rancher-monitoring add-on idle" 600 \
       sh -c "kubectl -n ${MON_NS} get addon rancher-monitoring -o jsonpath='{.status.conditions[?(@.type==\"InProgress\")].status}' | grep -qx False"
-    if [[ "$(kubectl -n "${MON_NS}" get addon rancher-monitoring -o jsonpath='{.spec.enabled}')" == "true" ]]; then
-      kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge -p '{"spec":{"enabled":false}}'
-      wait_for "rancher-monitoring add-on idle (disabled)" 600 \
-        sh -c "kubectl -n ${MON_NS} get addon rancher-monitoring -o jsonpath='{.status.conditions[?(@.type==\"InProgress\")].status}' | grep -qx False"
+    if [[ -n "${stray_pvcs}" ]]; then
+      if [[ "$(kubectl -n "${MON_NS}" get addon rancher-monitoring -o jsonpath='{.spec.enabled}')" == "true" ]]; then
+        kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge -p '{"spec":{"enabled":false}}'
+        wait_for "rancher-monitoring add-on idle (disabled)" 600 \
+          sh -c "kubectl -n ${MON_NS} get addon rancher-monitoring -o jsonpath='{.status.conditions[?(@.type==\"InProgress\")].status}' | grep -qx False"
+      fi
+      wait_for "monitoring volumes detached" 600 \
+        sh -c "! kubectl -n longhorn-system get volumes.longhorn.io -o json | jq -e '.items[] | select(.status.kubernetesStatus.namespace==\"${MON_NS}\" and .status.state==\"attached\")' >/dev/null"
+      for pvc in ${stray_pvcs}; do
+        kubectl -n "${MON_NS}" delete pvc "${pvc}" --wait=false && echo "    deleted PVC ${pvc} (not on ${MON_SC})"
+      done
     fi
-    wait_for "monitoring volumes detached" 600 \
-      sh -c "! kubectl -n longhorn-system get volumes.longhorn.io -o json | jq -e '.items[] | select(.status.kubernetesStatus.namespace==\"${MON_NS}\" and .status.state==\"attached\")' >/dev/null"
-    for pvc in ${stray_pvcs}; do
-      kubectl -n "${MON_NS}" delete pvc "${pvc}" --wait=false && echo "    deleted PVC ${pvc} (not on ${STORAGE_DOMAIN_DEFAULT_CLASS})"
-    done
-    new_values=$(sed -E "s/storageClassName: (harvester-longhorn|longhorn)\$/storageClassName: ${STORAGE_DOMAIN_DEFAULT_CLASS}/" <<< "${values}")
-    kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge \
-      -p "$(jq -cn --arg v "${new_values}" '{spec: {valuesContent: $v}}')"
-    echo "    add-on values now use ${STORAGE_DOMAIN_DEFAULT_CLASS}; re-enabled below"
+    if [[ "${changed}" == "yes" ]]; then
+      kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge \
+        -p "$(jq -cn --arg v "${new_values}" '{spec: {valuesContent: $v}}')"
+      echo "    add-on values updated (storageClassName -> ${MON_SC}${MONITORING_NODE_GEN:+, nodeSelector nuc-gen=${MONITORING_NODE_GEN}})"
+    fi
   fi
 fi
 

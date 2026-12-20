@@ -94,11 +94,16 @@ export VM_NETWORK_NAME="vmnet-vms"                     # untagged, on the built-
 # Each gen's Longhorn nodes are tagged with the gen name; a volume's replicas
 # only go to nodes carrying the tag its StorageClass selects, so the class
 # name says where the data lives. Entries: <class>:<gen tag>:<replicas>:<dataLocality>
-#   gen13-3r  everything by default (VMs, images, monitoring): one copy on each gen13 node
+#   gen13-3r  everything by default (VMs, images): one copy on each gen13 node
+#   gen10-3r  platform services on the control plane (Harvester's monitoring)
 #   gen10-1r  Rancher Manager etcd VMs only (etcd replicates itself)
-export STORAGE_DOMAIN_CLASSES="gen13-3r:gen13:3:disabled gen10-1r:gen10:1:best-effort"
+export STORAGE_DOMAIN_CLASSES="gen13-3r:gen13:3:disabled gen10-3r:gen10:3:disabled gen10-1r:gen10:1:best-effort"
 export STORAGE_DOMAIN_DEFAULT_CLASS="gen13-3r"   # default StorageClass; general images and monitoring use it
 export LONGHORN_STRICT_SELECTORS="true"          # a volume with no domain can't place replicas anywhere
+# Harvester's rancher-monitoring (Prometheus, Alertmanager, Grafana, kube-state-metrics,
+# operator) is platform infrastructure: its volumes and pods go on the control plane.
+export MONITORING_STORAGE_CLASS="gen10-3r"
+export MONITORING_NODE_GEN="gen10"
 export LOCAL_STORAGE_CLASS="gen10-1r"            # 1 replica, best-effort locality (strict-local is rejected by Harvester)
 export RANCHER_IMAGE_FILE="SL-Micro.x86_64-6.2-Base-qcow-GM.qcow2"
 export RANCHER_IMAGE_NAME="sl-micro-x86-64-6-2-gen10-1r"

@@ -74,9 +74,13 @@ export STORAGE_NETWORK_RANGE="192.168.128.0/24"   # avoids 172.16.0.0/12 (hybrid
 export VM_NETWORK_NAME="vmnet-vms"                     # untagged, on the built-in mgmt cluster network
 
 # Storage domains: same as prime (see env.d/prime.sh and DeepDive/Storage_Domains.md)
-export STORAGE_DOMAIN_CLASSES="gen13-3r:gen13:3:disabled gen10-1r:gen10:1:best-effort"
+export STORAGE_DOMAIN_CLASSES="gen13-3r:gen13:3:disabled gen10-3r:gen10:3:disabled gen10-1r:gen10:1:best-effort"
 export STORAGE_DOMAIN_DEFAULT_CLASS="gen13-3r"
 export LONGHORN_STRICT_SELECTORS="true"
+# Harvester's rancher-monitoring (Prometheus, Alertmanager, Grafana, kube-state-metrics,
+# operator) is platform infrastructure: its volumes and pods go on the control plane.
+export MONITORING_STORAGE_CLASS="gen10-3r"
+export MONITORING_NODE_GEN="gen10"
 export LOCAL_STORAGE_CLASS="gen10-1r"            # 1 replica, best-effort locality (strict-local is rejected by Harvester)
 export RANCHER_IMAGE_FILE="SL-Micro.x86_64-6.2-Base-qcow-GM.qcow2"
 export RANCHER_IMAGE_NAME="sl-micro-x86-64-6-2-gen10-1r"
