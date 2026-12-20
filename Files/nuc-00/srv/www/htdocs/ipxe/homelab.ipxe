@@ -30,9 +30,11 @@ goto ${target}
 
 # snuc-01 is headless: serial console on ttyS4 (BMC SOL), kept after install
 # by the AutoYaST profile's bootloader append.
+# sshd=1: sshd runs alongside the unattended install (unlike ssh=1, which
+# waits for yast.ssh), so /var/log/YaST2/y2log can be read if it fails.
 :snuc-01-sles157
 echo Installing SLES 15 SP7 on snuc-01 (unattended, erases /dev/nvme0n1)...
-kernel ${sles157}/boot/x86_64/loader/linux initrd=initrd install=${sles157} autoyast=${ipxe_url}/autoyast/snuc-01.xml ifcfg=*=dhcp self_update=0 console=tty0 console=ttyS4,115200n8
+kernel ${sles157}/boot/x86_64/loader/linux initrd=initrd install=${sles157} autoyast=${ipxe_url}/autoyast/snuc-01.xml ifcfg=*=dhcp self_update=0 sshd=1 sshpassword=B00tstrapPass console=tty0 console=ttyS4,115200n8
 initrd ${sles157}/boot/x86_64/loader/initrd
 boot || goto failed
 
