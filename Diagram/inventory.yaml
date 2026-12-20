@@ -149,11 +149,11 @@ lab_switches:
       8: [nuc-01, mgmt]
       9: [nuc-02, mgmt]
       10: [nuc-03, mgmt]
-      11: [snuc-01-bmc, host]   # SNUC BMC, 10.10.12.121 · added 2026-12-18
+      11: [snuc-01, kvm]        # snuc-01's BMC (console, like the NanoKVMs), 10.10.12.121 · added 2026-12-18
       12: [nuc-03, stor]        # storage NICs re-cabled 2026-12-18: 14/13/12 = nuc-01/02/03
       13: [nuc-02, stor]
       14: [nuc-01, stor]
-      15: [glkvm, host]         # GL.iNet KVM, 10.10.12.20 · console for spark-e (DGX Spark)
+      15: [spark-e, kvm]        # GL.iNet KVM (glkvm, 10.10.12.20) · console for spark-e (DGX Spark)
 
 # admin host (on the NICGIGA)
 nuc00:
@@ -234,10 +234,14 @@ servers:
     ip: "10.10.12.11"
     dns: "snuc-01.homelab"          # shown as <dns>.<domain>
     alias: "mlm.homelab"            # A record + PTR for .11 (MLM's identity)
-    os: "SLES 15 SP7 · headless (BMC, ttyS4)"
+    os: "SLES 15 SP7 · headless (console ttyS4)"
     role: "SUSE Multi-Linux Manager 5.2"
     role_note: "podman · /var/lib/containers 825 GB"
-    link: "NICGIGA port 8 · 2.5G · BMC .121"
+    link: "NICGIGA port 8 · 2.5G"
+    kvm: "10.10.12.121"             # console chip, like the NanoKVMs on the NUCs (MikroTik port 11)
+    kvm_name: "snuc-01-bmc"
+    kvm_model: "BMC · SOL"
+    kvm_icon: glyph-nic
 
 nas:
   name: "truenas"

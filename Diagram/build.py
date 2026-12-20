@@ -731,7 +731,13 @@ CL_H = 250
 HH = 112 + CL_H + 20
 # nuc-00's card lists services + VMs; the bottom row grows to fit it
 N0_NEED = NY + 138 + len(INV["nuc00"]["services"]) * 46 + 26 + len(INV["nuc00"]["vms"]) * 50 + 8
-PB = max(HY + HH, N0_NEED)       # bottom of the tall cards (nuc-00, NAS) and the Harvester panel
+# standalone servers stack under the NAS card: [console chip (BMC/KVM), card] each
+SERVERS = INV.get("servers") or []
+NAS_BASE_H = 160 + 150 + 16      # NAS header + pool box + padding, when servers follow
+SRV_H = 196                      # server card body
+SRV_CHIP_GAP = 22 + KH + 24 + TAB  # card bottom -> console chip -> dashed line -> next card's tab
+SRV_NEED = NY + NAS_BASE_H + len(SERVERS) * (SRV_CHIP_GAP + SRV_H) + 8 if SERVERS else 0
+PB = max(HY + HH, N0_NEED, SRV_NEED)   # bottom of the tall cards (nuc-00, NAS) and the Harvester panel
 HH = PB - HY
 
 for key, cx, cw in COLS_NIC[1:] + COLS_MT:
@@ -814,8 +820,7 @@ assert yy <= PB - 4, f"nuc-00 card too short: {yy} > {PB}"
 # ---- NAS (TrueNAS) on the Cisco; standalone servers (INV["servers"]) get
 # their own cards below it in the same column
 nas = INV["nas"]
-SERVERS = INV.get("servers") or []
-NAS_H = (160 + 150 + 16) if SERVERS else PB - NY   # header + pool box + padding
+NAS_H = NAS_BASE_H if SERVERS else PB - NY
 folder(NAS_X, NY, NAS_W, NAS_H, tab_width(nas), PANEL, TRUNK_BORDER, 1.6)
 S.add(f'<text x="{NAS_X+16}" y="{NY-10}" font-family="{SANS}" fill="{TEXT}">'
       f'<tspan font-size="20" font-weight="700">{esc(nas["name"])}</tspan>'
@@ -851,11 +856,21 @@ S.text(dx + 8, py_ + 88, "used / free: ?", 11.5, MUTED, 400)
 S.text(NAS_X + 26, py_ + 122, "+ 1 TB SSD (boot)", 11.5, MUTED, 400)
 S.text(NAS_X + 26, py_ + 138, pool["note"], 11, FAINT, 400)
 
-# ---- standalone servers, stacked under the NAS
-SRV_H = 196
-sy = NY + NAS_H + 46            # room for the folder tab
+# ---- standalone servers, stacked under the NAS; each gets its console
+# (BMC / KVM) chip above it, drawn like the NanoKVM chips over the NUC cards
+top = NY + NAS_H
 for srv in SERVERS:
+    sy = top + SRV_CHIP_GAP
     assert sy + SRV_H <= PB, f"server card {srv['name']} doesn't fit under the NAS: {sy + SRV_H} > {PB}"
+    if srv.get("kvm"):
+        cxk, cyk = NAS_X + 14, top + 22
+        S.line([(cxk + 75, cyk + KH), (cxk + 75, sy - TAB)], MUTED, 2, dash="5 5", cap="butt")
+        S.rect(cxk, cyk, 150, KH, rx=9, fill=CHIP, stroke=C[LAB] + "99", sw=1.2)
+        S.icon(srv.get("kvm_icon", "glyph-nic"), cxk + 8, cyk + 11, 22)
+        S.text(cxk + 38, cyk + 19, srv.get("kvm_name", f"{srv['name']}-kvm"), 12.5, TEXT, 600)
+        S.text(cxk + 38, cyk + 35, f".{srv['kvm'].split('.')[-1]} · {srv.get('kvm_model', 'KVM')}",
+               10.5, FAINT, 500, mono=True)
+    top = sy + SRV_H
     folder(NAS_X, sy, NAS_W, SRV_H, tab_width(srv), PANEL, TRUNK_BORDER, 1.6)
     S.add(f'<text x="{NAS_X+16}" y="{sy-10}" font-family="{SANS}" fill="{TEXT}">'
           f'<tspan font-size="20" font-weight="700">{esc(srv["name"])}</tspan>'
@@ -874,7 +889,6 @@ for srv in SERVERS:
     S.text(NAS_X + 52, sy + 143, srv["role"], 13, TEXT, 600)
     S.text(NAS_X + 52, sy + 159, srv["role_note"], 10.5, MUTED, 400)
     S.text(NAS_X + 14, sy + 184, srv["link"], 10.5, C[LAB], 500, mono=True)
-    sy += SRV_H + 52
 
 # ---- Harvester cluster panel
 S.rect(HX, HY, HW, HH, rx=14, fill="#0f151e", stroke=TRUNK_BORDER, sw=2)
