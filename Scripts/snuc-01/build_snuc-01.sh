@@ -35,6 +35,9 @@ set -euo pipefail
 MLM_VERSION="${MLM_VERSION:-5.2}"
 MLM_FQDN="${MLM_FQDN:-mlm.homelab.kubernerdes.com}"
 LIBRENMS_IP="${LIBRENMS_IP:-10.10.12.12}"   # only SNMP client allowed
+# LibreNMS map position, "[lat, lng]" at the end of syslocation. Not stored in
+# git (it's a home address): set it when running, e.g. SNMP_LATLNG="[lat, lng]"
+SNMP_LATLNG="${SNMP_LATLNG:-}"
 ARCH=x86_64
 SLES_VERSION=15.7
 
@@ -100,7 +103,7 @@ else
   cat > /etc/snmp/snmpd.conf <<CONF
 # snmpd on snuc-01 (SUSE Multi-Linux Manager): read-only for LibreNMS only.
 # Written by Scripts/snuc-01/build_snuc-01.sh; stock config in snmpd.conf.orig.
-syslocation homelab · snuc-01 (SNUC EES24e2Fr8) · SUSE Multi-Linux Manager
+syslocation homelab · snuc-01 (SNUC EES24e2Fr8) · SUSE Multi-Linux Manager${SNMP_LATLNG:+, ${SNMP_LATLNG}}
 syscontact  homelab admin
 rocommunity ${SNMP_COMMUNITY} ${LIBRENMS_IP}
 rocommunity ${SNMP_COMMUNITY} 127.0.0.1
