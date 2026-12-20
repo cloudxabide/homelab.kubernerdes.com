@@ -7,7 +7,7 @@
 meta:
   title: "Kubernerdes Homelab"
   title_redacted: "Kubernerdes Homelab"
-  date: "November 2026"
+  date: "December 2026"
   watermark: "u/cloudxabide"          
   domain: "kubernerdes.com"
 
@@ -173,7 +173,6 @@ nuc00:
     - {icon: glyph-nic, name: "librenms",  ip: ".12", note: "LibreNMS (SNMP monitoring) · SLES 16 VM"}
     - {icon: glyph-gpu, name: "litellm",   ip: ".13", note: "LiteLLM proxy · SL-Micro VM "}
     - {icon: tailscale, name: "ts-onprem", ip: ".14", note: "Tailscale subnet router ⇄ AWS"}
-    - {icon: suse, name: "harbor", ip: ".15",  note: "Harbor Registry · SL-Micro VM"}
     - {icon: suse, name: "jarvis", ip: ".250", note: "Hermes Agent (nginx HTTPS) · SLES 16 VM"}
 
 # Harvester cluster "prime": all six NUCs. IPs: mgmt in 10.10.15.0/24, KVMs in 10.10.12.0/24
@@ -182,7 +181,7 @@ harvester:
   version: "Harvester v1.9.1"
   vip: "10.10.15.100"
   dns: "harvester.prime"
-  storage_note: "Longhorn · storage network VLAN 128 on the USB NICs · local-1r class for the RKE2 VMs"
+  storage_note: "Longhorn · storage VLAN 128 on USB NICs · domains: gen13-3r (default) · gen10-1r (etcd)"
   nodes:
     # gen = switch it hangs off; mgmt = onboard NIC speed; storage = negotiated USB-C NIC speed; storage_nic = adapter (if known)
     - {name: "nuc-01", gen: gen10, model: "NUC10i7FNH", cpu: "i7-10710U · 6C/12T", ram: "64 GB", disks: "2 TB SSD + 1 TB NVMe", ip: "10.10.15.101", mgmt: "1G", storage: "1G", storage_nic: "Satechi 2.5G", kvm: "10.10.12.111"}
@@ -224,6 +223,21 @@ harvester:
       apps:
         - {icon: glyph-shield, name: "NeuVector 5.4.9",  note: "SUSE Security"}
         - {icon: glyph-nic, name: "*.apps.prime",     note: "sample workloads · ingress .51"}
+
+# standalone servers on the LAB VLAN (not Harvester nodes), drawn under the NAS
+servers:
+  - name: "snuc-01"
+    type: "server"
+    icon: suse
+    model: "SNUC EES24e2Fr8"
+    hw: "Ryzen 7 PRO 8840U · 32 GB · 1 TB NVMe"
+    ip: "10.10.12.11"
+    dns: "snuc-01.homelab"          # shown as <dns>.<domain>
+    alias: "mlm.homelab"            # A record + PTR for .11 (MLM's identity)
+    os: "SLES 15 SP7 · headless (BMC, ttyS4)"
+    role: "SUSE Multi-Linux Manager 5.2"
+    role_note: "podman · /var/lib/containers 825 GB"
+    link: "NICGIGA port 8 · 2.5G · BMC .121"
 
 nas:
   name: "truenas"
@@ -271,7 +285,7 @@ kubernetes:
     - {icon: certmanager, name: "cert-manager v1.19.2",   note: "on rancher · no ClusterIssuer yet (Rancher uses the LE secret)"}
   registries:
     - {icon: suse,   name: "registry.rancher.com", note: "SUSE Prime registry · Rancher Prime charts + images"}
-    - {icon: harbor, name: "harbor.prime",         note: "Harbor on nuc-00 (CNAME)"}
+    - {icon: harbor, name: "harbor.prime",         note: "Harbor · moving to its own node (not running on nuc-00)"}
   guests:   # per cluster in harvester.clusters, by name
     rancher:
       status: deployed
@@ -279,7 +293,7 @@ kubernetes:
       cni: "Canal v3.32.2"
       vm_size: "4 vCPU · 8 GiB · 32 GiB"
       placement: {rancher-01: nuc-01, rancher-02: nuc-02, rancher-03: nuc-03}
-      vm_sc: "harvester-longhorn-local-1r"
+      vm_sc: "gen10-1r (image sl-micro-6.2-gen10-1r)"
       namespace: "vms-rancher"
       ingress: "rke2-ingress-nginx 1.15.1 · TLS = LE wildcard secret"
       pvc_sc: "none (no StorageClass)"
@@ -292,18 +306,18 @@ kubernetes:
       status: planned
       provisioned: "by Rancher · Harvester node driver"
       vm_size: "8 vCPU · 16 GiB · ?"
-      vm_sc: "harvester-longhorn ?"
+      vm_sc: "gen13-3r (image *-gen13-3r) · node affinity nuc-gen=gen13"
       namespace: "?"
       ingress: "ingress-nginx · tls-observability-ingress"
-      pvc_sc: "harvester (CSI) ?"
+      pvc_sc: "harvester CSI → gen13-3r (default)"
     apps:
       status: planned
       provisioned: "by Rancher · Harvester node driver"
       vm_size: "?"
-      vm_sc: "harvester-longhorn ?"
+      vm_sc: "gen13-3r (image *-gen13-3r) · node affinity nuc-gen=gen13"
       namespace: "?"
       ingress: "ingress-nginx · *.apps.prime"
-      pvc_sc: "harvester (CSI) ?"
+      pvc_sc: "harvester CSI → gen13-3r (default)"
       extra_apps:
         - {icon: kubernetes, name: "HexGL", note: "ns hexgl · ingress demo"}
         - {icon: glyph-shield, name: "chell-test", note: "ns aperture-sci · NeuVector policy demo"}
@@ -312,14 +326,14 @@ kubernetes:
     roles: {gen10: "control-plane", gen13: "worker"}
     storage_nics: {gen10: "enp0s20f0u4", gen13: "enp0s13f0u1"}
     storage_classes:
-      - {name: "harvester-longhorn", note: "default · 3 replicas · images + general VM disks"}
-      - {name: "harvester-longhorn-local-1r", note: "1 replica · best-effort locality · etcd VMs (rancher-0x)"}
-    storage_classes_other: "also: longhorn · longhorn-static · vmstate-persistence · 4× lh-* (one per image)"
+      - {name: "gen13-3r", note: "default · 3 replicas, one per gen13 node · VMs, images, monitoring"}
+      - {name: "gen10-1r", note: "1 replica on gen10 · best-effort locality · Rancher etcd VMs"}
+    storage_classes_other: "Longhorn tags = gen · strict mode: no-domain classes (harvester-longhorn) can't place data"
     images:   # display names, namespace default
-      - "SL-Micro 6.2 Base"
-      - "SL-Micro 6.2 local-1r"
-      - "SL-Micro 6.1 Base"
-      - "SLES15-SP7 Minimal"
+      - "SLM 6.2 · gen13-3r"
+      - "SLM 6.2 · gen10-1r"
+      - "SLM 6.1 · gen13-3r"
+      - "SLES 15 SP7 · gen13-3r"
     networks:
       - {key: "12",  name: "mgmt (built-in)", note: "mgmt-br · NAD vmnet-vms (bridge, untagged)"}
       - {key: "128", name: "storage",         note: "VlanConfig per gen · active-backup · VLAN 128"}

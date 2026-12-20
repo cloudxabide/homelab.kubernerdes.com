@@ -811,9 +811,12 @@ for vm in n0["vms"]:
     yy += 50
 assert yy <= PB - 4, f"nuc-00 card too short: {yy} > {PB}"
 
-# ---- NAS (TrueNAS) on the Cisco
+# ---- NAS (TrueNAS) on the Cisco; standalone servers (INV["servers"]) get
+# their own cards below it in the same column
 nas = INV["nas"]
-folder(NAS_X, NY, NAS_W, PB - NY, tab_width(nas), PANEL, TRUNK_BORDER, 1.6)
+SERVERS = INV.get("servers") or []
+NAS_H = (160 + 150 + 16) if SERVERS else PB - NY   # header + pool box + padding
+folder(NAS_X, NY, NAS_W, NAS_H, tab_width(nas), PANEL, TRUNK_BORDER, 1.6)
 S.add(f'<text x="{NAS_X+16}" y="{NY-10}" font-family="{SANS}" fill="{TEXT}">'
       f'<tspan font-size="20" font-weight="700">{esc(nas["name"])}</tspan>'
       f'<tspan dx="7" font-size="20" font-weight="700" fill-opacity="0.6">·</tspan>'
@@ -847,6 +850,31 @@ S.text(dx + 8, py_ + 72, "3× 4 TB HDD", 12.5, TEXT, 500)
 S.text(dx + 8, py_ + 88, "used / free: ?", 11.5, MUTED, 400)
 S.text(NAS_X + 26, py_ + 122, "+ 1 TB SSD (boot)", 11.5, MUTED, 400)
 S.text(NAS_X + 26, py_ + 138, pool["note"], 11, FAINT, 400)
+
+# ---- standalone servers, stacked under the NAS
+SRV_H = 196
+sy = NY + NAS_H + 46            # room for the folder tab
+for srv in SERVERS:
+    assert sy + SRV_H <= PB, f"server card {srv['name']} doesn't fit under the NAS: {sy + SRV_H} > {PB}"
+    folder(NAS_X, sy, NAS_W, SRV_H, tab_width(srv), PANEL, TRUNK_BORDER, 1.6)
+    S.add(f'<text x="{NAS_X+16}" y="{sy-10}" font-family="{SANS}" fill="{TEXT}">'
+          f'<tspan font-size="20" font-weight="700">{esc(srv["name"])}</tspan>'
+          f'<tspan dx="7" font-size="20" font-weight="700" fill-opacity="0.6">·</tspan>'
+          f'<tspan dx="7" font-size="14" font-weight="600">{esc(srv["type"])}</tspan></text>')
+    S.icon(srv.get("icon", "suse"), NAS_X + NAS_W - 46, sy + 12, 30)
+    S.text(NAS_X + 14, sy + 26, srv["model"], 14, TEXT, 600)
+    S.text(NAS_X + 14, sy + 44, srv["hw"], 12, MUTED, 400)
+    S.text(NAS_X + 14, sy + 66, srv["ip"], 12, C[LAB], 500, mono=True)
+    S.text(NAS_X + 14, sy + 82, f"{srv['dns']}.{SHOWN_DOMAIN}", 10.5, C[LAB], 400, mono=True, op=0.85)
+    if srv.get("alias"):
+        S.text(NAS_X + 14, sy + 96, f"{srv['alias']}.{SHOWN_DOMAIN}", 10.5, C[LAB], 400, mono=True, op=0.85)
+    S.text(NAS_X + 14, sy + 114, srv["os"], 12, MUTED, 400)
+    S.rect(NAS_X + 12, sy + 124, NAS_W - 24, 44, rx=8, fill=CHIP, stroke=BORDER, sw=1)
+    S.icon(srv.get("icon", "suse"), NAS_X + 20, sy + 135, 22)
+    S.text(NAS_X + 52, sy + 143, srv["role"], 13, TEXT, 600)
+    S.text(NAS_X + 52, sy + 159, srv["role_note"], 10.5, MUTED, 400)
+    S.text(NAS_X + 14, sy + 184, srv["link"], 10.5, C[LAB], 500, mono=True)
+    sy += SRV_H + 52
 
 # ---- Harvester cluster panel
 S.rect(HX, HY, HW, HH, rx=14, fill="#0f151e", stroke=TRUNK_BORDER, sw=2)
