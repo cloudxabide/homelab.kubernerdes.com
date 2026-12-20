@@ -10,6 +10,8 @@ set -euo pipefail
 #              OK            all replicas on nodes tagged with its domain
 #              WRONG-DOMAIN  a replica on a node outside its domain
 #              NO-DOMAIN     the volume has no domain (no nodeSelector)
+#   images   every Longhorn backing image (VM image copies): its domain and
+#            the nodes holding its files. OK / WRONG-DOMAIN / NO-DOMAIN
 #   VMs      each running VM's node (and its gen) against its disks' domains.
 #              OK / CPU-ELSEWHERE (runs on another gen than its disks)
 #
@@ -28,6 +30,8 @@ kubectl -n longhorn-system get volumes.longhorn.io -o json  > "${TMP}/volumes.js
 kubectl -n longhorn-system get replicas.longhorn.io -o json > "${TMP}/replicas.json"
 kubectl get pv -o json                                      > "${TMP}/pvs.json"
 kubectl get vmi -A -o json                                  > "${TMP}/vmis.json"
+kubectl -n longhorn-system get backingimages.longhorn.io -o json > "${TMP}/bimages.json"
+kubectl -n default get virtualmachineimages -o json         > "${TMP}/vmimages.json"
 
 ONLY_PROBLEMS="${ONLY_PROBLEMS}" python3 - "${TMP}" <<'PY'
 import json, os, sys, collections
@@ -72,6 +76,37 @@ for r in sorted(rows, key=lambda r: (r[0] == "OK", r[1])):
     if only_problems and r[0] == "OK":
         continue
     print(f"{r[0]:<13} {r[1][:52]:<52} {r[2][:42]:<42} {r[3]:<7} {r[5]:<9} {r[4]}")
+
+print()
+# backing images: disk UUID -> node, image name by its lh-<uid> class
+disk_node = {}
+for n in load("lhnodes.json"):
+    for ds in (n.get("status", {}).get("diskStatus") or {}).values():
+        if ds.get("diskUUID"):
+            disk_node[ds["diskUUID"]] = n["metadata"]["name"]
+img_of = {}
+for im in load("vmimages.json"):
+    sc = im.get("status", {}).get("storageClassName") or ""
+    if sc.startswith("lh-"):
+        img_of["vmi-" + sc[3:]] = im["metadata"]["name"]
+print(f'{"STATUS":<13} {"IMAGE (backing image)":<60} {"DOMAIN":<7} COPIES ON (progress)')
+for b in load("bimages.json"):
+    name = b["metadata"]["name"]
+    dom = set(b["spec"].get("nodeSelector") or [])
+    files = (b.get("status", {}).get("diskFileStatusMap") or {})
+    nodes = sorted(f'{disk_node.get(u, u[:8])}({v.get("progress", 0)}%)' for u, v in files.items())
+    bare = [disk_node.get(u) for u in files if disk_node.get(u)]
+    if not dom:
+        status = "NO-DOMAIN"
+    elif any(not dom <= tags.get(n, set()) for n in bare):
+        status = "WRONG-DOMAIN"
+    else:
+        status = "OK"
+    bad += status != "OK"
+    if only_problems and status == "OK":
+        continue
+    label = f'{img_of.get(name, "?")} ({name[:12]})'
+    print(f'{status:<13} {label[:60]:<60} {",".join(sorted(dom)) or "-":<7} {" ".join(nodes) or "(no copies yet)"}')
 
 print()
 print(f'{"STATUS":<13} {"VM (ns/name)":<40} {"NODE (gen)":<20} DISK DOMAINS')

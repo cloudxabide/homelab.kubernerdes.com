@@ -589,7 +589,8 @@ walk(new)
 if gen:
     sel = {"homelab.kubernerdes.com/nuc-gen": gen}
     for path in (("prometheus", "prometheusSpec"), ("alertmanager", "alertmanagerSpec"),
-                 ("grafana",), ("kube-state-metrics",), ("prometheusOperator",)):
+                 ("grafana",), ("kube-state-metrics",), ("prometheusOperator",),
+                 ("prometheus-adapter",)):
         node = new
         for p in path:
             node = node.setdefault(p, {})
@@ -725,6 +726,40 @@ if [[ -n "${RANCHER_IMAGE_NAME:-}" && -n "${LOCAL_STORAGE_CLASS:-}" ]]; then
         spec: {displayName: $disp, sourceType: "download", url: $url,
                targetStorageClassName: $sc, storageClassParameters: $params}}' | kubectl apply -f -
   fi
+fi
+
+# ---------------------------------------------------------------------------
+# Storage domains, part 4: backing images. Harvester creates each image's
+# Longhorn backing image (vmi-<uid>, matching the image's lh-<uid> class)
+# WITHOUT the class's nodeSelector, so in strict mode it can't be placed
+# anywhere ("unable to get a ready node disk") and the download never starts.
+# Copy the domain onto every backing image whose class has one. Idempotent;
+# also catches images added later in the UI, on the next run.
+# ---------------------------------------------------------------------------
+if [[ -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
+  echo "==> Backing images: give each its image's storage domain"
+  for img in $(kubectl -n default get virtualmachineimages -o name); do
+    if ! wait_for "${img#*/}: storage class assigned" 120 \
+        sh -c "kubectl -n default get ${img} -o jsonpath='{.status.storageClassName}' | grep -q ."; then
+      continue
+    fi
+    sc=$(kubectl -n default get "${img}" -o jsonpath='{.status.storageClassName}')
+    tag=$(kubectl get storageclass "${sc}" -o jsonpath='{.parameters.nodeSelector}' 2>/dev/null || true)
+    bi="vmi-${sc#lh-}"
+    if [[ -z "${tag}" ]]; then
+      echo "    WARN: ${img#*/}: class ${sc} has no domain (strict mode will block it) — re-import it with 07" >&2
+      continue
+    fi
+    wait_for "backing image ${bi}" 120 kubectl -n longhorn-system get backingimages.longhorn.io "${bi}" || continue
+    have=$(kubectl -n longhorn-system get backingimages.longhorn.io "${bi}" -o jsonpath='{.spec.nodeSelector}')
+    if [[ "${have}" == "[\"${tag}\"]" ]]; then
+      echo "    ${img#*/}: ${bi} already on ${tag}"
+    else
+      kubectl -n longhorn-system patch backingimages.longhorn.io "${bi}" --type merge \
+        -p "$(jq -cn --arg t "${tag}" '{spec: {nodeSelector: [$t]}}')" >/dev/null
+      echo "    ${img#*/}: ${bi} -> nodeSelector ${tag}"
+    fi
+  done
 fi
 
 # ---------------------------------------------------------------------------
