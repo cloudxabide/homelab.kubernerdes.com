@@ -69,6 +69,11 @@ udevadm settle
         <product>sle-module-containers</product>
         <product_dir>/Module-Containers</product_dir>
       </listentry>
+      <listentry>
+        <media_url>http://10.10.12.10/OS/SLE-15-SP7-Full-x86_64-GM-Media1</media_url>
+        <product>sle-module-python3</product>
+        <product_dir>/Module-Python3</product_dir>
+      </listentry>
     </add_on_products>
   </add-on>
 
@@ -90,6 +95,7 @@ udevadm settle
       <package>curl</package>
       <package>vim</package>
       <package>python3</package>
+      <package>python311</package>  <!-- for Ansible: SLES 15's python3 is 3.6 -->
     </packages>
     <install_recommended config:type="boolean">true</install_recommended>
   </software>
