@@ -21,6 +21,7 @@ item --gap --                   --------------------------------------------
 item --key l local              Boot from local disk (default in 10s)
 item --gap --                   --------------Install (ERASES DISK)---------
 item snuc-01-sles157            snuc-01: SLES 15 SP7 for Multi-Linux Manager (AutoYaST)
+item snuc-01-sles157-debug      snuc-01: SLES 15 SP7 installer, SSH debug only (no AutoYaST, no disk changes)
 item --gap --                   --------------------------------------------
 item --key r reboot             Reboot system
 item --key s shell              Drop to iPXE shell
@@ -32,6 +33,15 @@ goto ${target}
 :snuc-01-sles157
 echo Installing SLES 15 SP7 on snuc-01 (unattended, erases /dev/nvme0n1)...
 kernel ${sles157}/boot/x86_64/loader/linux initrd=initrd install=${sles157} autoyast=${ipxe_url}/autoyast/snuc-01.xml ifcfg=*=dhcp self_update=0 console=tty0 console=ttyS4,115200n8
+initrd ${sles157}/boot/x86_64/loader/initrd
+boot || goto failed
+
+# Debug: same installer, no AutoYaST. linuxrc starts sshd and waits; nothing
+# touches the disk unless someone runs yast.ssh. Log in as root@10.10.12.11
+# (password below, the lab bootstrap one) to inspect lspci / dmesg / lsblk.
+:snuc-01-sles157-debug
+echo SLES 15 SP7 installer on snuc-01, SSH debug mode (ssh root@10.10.12.11)...
+kernel ${sles157}/boot/x86_64/loader/linux initrd=initrd install=${sles157} ifcfg=*=dhcp self_update=0 ssh=1 sshpassword=B00tstrapPass console=tty0 console=ttyS4,115200n8
 initrd ${sles157}/boot/x86_64/loader/initrd
 boot || goto failed
 
