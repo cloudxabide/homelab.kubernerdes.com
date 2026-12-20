@@ -1,4 +1,10 @@
 
+Deploying Observability Cluster (to ensure the VMs only run on gen13 nodes)
+- Key: homelab.kubernerdes.com/nuc-gen
+- Operator: In list
+- Value: gen13
+
+
 
 Deploying rancher VMs
 Key: node-role.kubernetes.io/control-plane 
