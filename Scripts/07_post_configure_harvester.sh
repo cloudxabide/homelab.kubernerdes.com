@@ -29,7 +29,8 @@ set -euo pipefail
 #   7. Imports .qcow2 VM images discovered from the admin node HTTP server,
 #      plus a dedicated copy of the Rancher image on the local StorageClass
 #      (after step 5, which restarts Longhorn's backing-image managers)
-#   8. Imports cloud-init templates from this repo (served via Apache)
+#   8. (Cloud-init templates and SSH keys are managed by hand in the
+#      Harvester UI; Files/CloudConfigurationTemplates/ holds the sources.)
 #   9. Installs a Let's Encrypt wildcard certificate for ${BASE_DOMAIN}
 #      (HARVESTER_CERT=letsencrypt) — last, because it replaces the
 #      self-signed certificate your kubeconfig may still trust
@@ -48,7 +49,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/env.sh"
 
 IMAGES_BASE_URL="http://${ADMIN_IP}/images"
-TEMPLATES_BASE_URL="${REPO_BASE}/Files/CloudConfigurationTemplates"
 
 # Sanitize a string into a valid Kubernetes resource name
 k8s_name() {
@@ -760,39 +760,6 @@ if [[ -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
       echo "    ${img#*/}: ${bi} -> nodeSelector ${tag}"
     fi
   done
-fi
-
-# ---------------------------------------------------------------------------
-# Cloud Configuration Templates
-# ---------------------------------------------------------------------------
-echo "==> Discovering cloud-init templates at ${TEMPLATES_BASE_URL}/"
-TEMPLATE_FILES=$(curl -fsSL "${TEMPLATES_BASE_URL}/" \
-  | grep -oP '(?<=href=")[^"]+\.yaml(?=")' | sort -u)
-
-if [[ -z "${TEMPLATE_FILES}" ]]; then
-  echo "    No .yaml templates found — skipping cloud config import."
-else
-  while IFS= read -r filename; do
-    basename_file=$(basename "${filename}")
-    resource_name=$(k8s_name "${basename_file%.yaml}")
-    template_url="${TEMPLATES_BASE_URL}/${basename_file}"
-
-    echo "    Importing template: ${basename_file} (resource: ${resource_name})"
-    encoded_content=$(curl -fsSL "${template_url}" | base64 -w 0)
-
-    kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ${resource_name}
-  namespace: harvester-system
-  labels:
-    harvesterhci.io/cloud-init-template: "user"
-type: Opaque
-data:
-  cloudInit: ${encoded_content}
-EOF
-  done <<< "${TEMPLATE_FILES}"
 fi
 
 # ---------------------------------------------------------------------------
