@@ -128,7 +128,7 @@ lab_switches:
       7: [nuc-00, mgmt]
       8: [snuc-01, host]     # SNUC EES24e2Fr8 enp1s0, 10.10.12.11 (homelab, MLM server) · left Harvester 2026-12-19
       9: [snuc-01-nic2, host]   # SNUC EES24e2Fr8 second NIC (enp2s0) · unused since 2026-12-19, can be unplugged
-      14: [dgx-spark, host]   # NVIDIA DGX Spark (not drawn as a card yet)
+      14: [spark-e, host]   # NVIDIA DGX Spark (not drawn as a card yet)
   mikrotik:
     name: "mikrotik-switch"
     type: "switch"
@@ -153,7 +153,7 @@ lab_switches:
       12: [nuc-03, stor]        # storage NICs re-cabled 2026-12-18: 14/13/12 = nuc-01/02/03
       13: [nuc-02, stor]
       14: [nuc-01, stor]
-      15: [spark-e, kvm]        # GL.iNet KVM (glkvm, 10.10.12.20) · console for spark-e (DGX Spark)
+      15: [glkvm, kvm]        # GL.iNet KVM (glkvm, 10.10.12.20) · console for spark-e (DGX Spark)
 
 # admin host (on the NICGIGA)
 nuc00:
