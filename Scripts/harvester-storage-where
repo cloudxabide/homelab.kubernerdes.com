@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euo pipefail
+
+# harvester-storage-where — where does each volume's data, and each VM, live?
+#
+# Checks the storage-domain rules (DeepDive/Storage_Domains.md) against the
+# live Harvester cluster:
+#   volumes  every Longhorn volume: its class, its domain (the Longhorn
+#            nodeSelector tag), and the nodes holding its replicas.
+#              OK            all replicas on nodes tagged with its domain
+#              WRONG-DOMAIN  a replica on a node outside its domain
+#              NO-DOMAIN     the volume has no domain (no nodeSelector)
+#   VMs      each running VM's node (and its gen) against its disks' domains.
+#              OK / CPU-ELSEWHERE (runs on another gen than its disks)
+#
+# Usage (on nuc-00):  Scripts/harvester-storage-where [--problems]
+#   Uses HARVESTER_KUBECONFIG, default ~/.kube/${ENVIRONMENT:-prime}-harvester.kubeconfig
+#   (not $KUBECONFIG: on nuc-00 that's ~/.kube/config, which isn't Harvester)
+# Exit status 1 if anything is not OK, so it can run from cron or Ansible.
+
+export KUBECONFIG="${HARVESTER_KUBECONFIG:-${HOME}/.kube/${ENVIRONMENT:-prime}-harvester.kubeconfig}"
+ONLY_PROBLEMS=false; [[ "${1:-}" == "--problems" ]] && ONLY_PROBLEMS=true
+
+TMP=$(mktemp -d); trap 'rm -rf "${TMP}"' EXIT
+kubectl get nodes -o json                                   > "${TMP}/knodes.json"
+kubectl -n longhorn-system get nodes.longhorn.io -o json    > "${TMP}/lhnodes.json"
+kubectl -n longhorn-system get volumes.longhorn.io -o json  > "${TMP}/volumes.json"
+kubectl -n longhorn-system get replicas.longhorn.io -o json > "${TMP}/replicas.json"
+kubectl get pv -o json                                      > "${TMP}/pvs.json"
+kubectl get vmi -A -o json                                  > "${TMP}/vmis.json"
+
+ONLY_PROBLEMS="${ONLY_PROBLEMS}" python3 - "${TMP}" <<'PY'
+import json, os, sys, collections
+d = sys.argv[1]
+load = lambda f: json.load(open(os.path.join(d, f)))["items"]
+only_problems = os.environ["ONLY_PROBLEMS"] == "true"
+
+gen = {n["metadata"]["name"]: n["metadata"]["labels"].get("homelab.kubernerdes.com/nuc-gen", "?")
+       for n in load("knodes.json")}
+tags = {n["metadata"]["name"]: set(n["spec"].get("tags") or []) for n in load("lhnodes.json")}
+sc_of = {pv["spec"].get("csi", {}).get("volumeHandle"): pv["spec"].get("storageClassName", "")
+         for pv in load("pvs.json")}
+rep_nodes = collections.defaultdict(list)
+for r in load("replicas.json"):
+    n = r["spec"].get("nodeID") or "unscheduled"
+    healthy = bool(r["spec"].get("healthyAt")) and not r["spec"].get("failedAt")
+    rep_nodes[r["spec"]["volumeName"]].append(n + ("" if healthy else "(!)"))
+
+bad = 0
+vol_domain = {}
+rows = []
+for v in load("volumes.json"):
+    name = v["metadata"]["name"]
+    ks = v["status"].get("kubernetesStatus") or {}
+    who = f'{ks.get("namespace") or "-"}/{ks.get("pvcName") or name}'
+    dom = set(v["spec"].get("nodeSelector") or [])
+    vol_domain[(ks.get("namespace"), ks.get("pvcName"))] = dom
+    nodes = sorted(rep_nodes.get(name, []))
+    bare = [n.replace("(!)", "") for n in nodes if not n.startswith("unscheduled")]
+    if not dom:
+        status = "NO-DOMAIN"
+    elif any(not dom <= tags.get(n, set()) for n in bare):
+        status = "WRONG-DOMAIN"
+    else:
+        status = "OK"
+    bad += status != "OK"
+    rows.append((status, who, sc_of.get(name, "?"), ",".join(sorted(dom)) or "-",
+                 " ".join(nodes) or "-", v["status"].get("robustness", "?")))
+
+print(f'{"STATUS":<13} {"VOLUME (ns/pvc)":<52} {"CLASS":<42} {"DOMAIN":<7} {"HEALTH":<9} REPLICAS ON ((!) = not healthy)')
+for r in sorted(rows, key=lambda r: (r[0] == "OK", r[1])):
+    if only_problems and r[0] == "OK":
+        continue
+    print(f"{r[0]:<13} {r[1][:52]:<52} {r[2][:42]:<42} {r[3]:<7} {r[5]:<9} {r[4]}")
+
+print()
+print(f'{"STATUS":<13} {"VM (ns/name)":<40} {"NODE (gen)":<20} DISK DOMAINS')
+for vmi in load("vmis.json"):
+    ns, vm = vmi["metadata"]["namespace"], vmi["metadata"]["name"]
+    node = vmi["status"].get("nodeName", "-")
+    doms = set()
+    for vol in vmi["spec"].get("volumes", []):
+        claim = (vol.get("persistentVolumeClaim") or {}).get("claimName")
+        if claim:
+            doms |= vol_domain.get((ns, claim), set())
+    status = "OK" if not doms or gen.get(node) in doms else "CPU-ELSEWHERE"
+    bad += status != "OK"
+    if only_problems and status == "OK":
+        continue
+    print(f'{status:<13} {ns + "/" + vm:<40} {node + " (" + gen.get(node, "?") + ")":<20} {",".join(sorted(doms)) or "-"}')
+
+print()
+print("Longhorn node tags: " + "  ".join(f"{n}={','.join(sorted(t)) or '-'}" for n, t in sorted(tags.items())))
+print("all OK" if bad == 0 else f"{bad} problem(s)")
+sys.exit(1 if bad else 0)
+PY

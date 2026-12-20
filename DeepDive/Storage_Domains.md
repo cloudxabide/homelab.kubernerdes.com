@@ -1,0 +1,46 @@
+# Storage domains: gen10 vs gen13
+
+The prime (and community) Harvester cluster has two hardware generations:
+
+| Domain | Nodes | Role | Holds |
+|:--|:--|:--|:--|
+| `gen13` | nuc-04, nuc-05, nuc-06 | workers | **everything by default**: VMs, their disks, images, monitoring |
+| `gen10` | nuc-01, nuc-02, nuc-03 | control plane | only what is placed there on purpose (Rancher Manager etcd VMs) |
+
+**Rule:** a volume's replicas, and the VM using it, stay inside one domain. Nothing spans both generations.
+
+## How it's enforced
+
+1. **Longhorn node tags = generation.** `07_post_configure_harvester.sh` tags every Longhorn node with its gen (`gen10` / `gen13`), from `NODES_<gen>` in `env.d/<env>.sh`.
+2. **The class name says where the data lives.** One StorageClass per domain, `<gen>-<replicas>r`, with Longhorn `nodeSelector: "<gen>"`:
+   - `gen13-3r` — 3 replicas, one on each gen13 node. **The default class.**
+   - `gen10-1r` — 1 replica, best-effort locality, for etcd VMs (etcd replicates itself).
+
+   Defined in one line, `STORAGE_DOMAIN_CLASSES` in `env.d/<env>.sh` (`<class>:<tag>:<replicas>:<dataLocality>`).
+3. **Strict mode** (`LONGHORN_STRICT_SELECTORS=true`): Longhorn's `allow-empty-node-selector-volume` and `allow-empty-disk-selector-volume` are set to `false`. Every node is tagged, so a volume **without** a domain (e.g. the stock `harvester-longhorn` class) can't place replicas anywhere. It fails loudly instead of spreading across generations.
+4. **Images carry their domain.** A VM root disk is created on the *image's* own hidden `lh-<uid>` class, built from the image's `storageClassParameters`, not on the class picked in the UI. So `07` imports every image with its domain's parameters (including `nodeSelector`), and names it after the class: `<image>-gen13-3r`, `sl-micro-x86-64-6-2-gen10-1r`. **Pick the image with the suffix of the domain you want.**
+5. **Monitoring.** Harvester's rancher-monitoring add-on hard-codes `storageClassName: harvester-longhorn`. `07` rewrites those values to the default class and recreates its volumes there.
+
+## VMs: put them in the same domain
+
+Storage is enforced by Longhorn; VM placement is not (Harvester has no cluster-wide default node affinity, and tainting gen10 would fight Harvester's own pods). Give every VM a required node affinity for its domain:
+
+- **Key** `homelab.kubernerdes.com/nuc-gen`, **operator** `In`, **value** `gen13` (or `gen10`).
+- **Harvester UI:** VM → *Node Scheduling* → "Run VM on node(s) matching scheduling rules" → required. Save it in a VM template.
+- **Rancher-provisioned clusters** (observability, apps; Harvester node driver): in each machine pool's Harvester config, *Node Scheduling* → required rule as above, *and* an image ending `-gen13-3r` (or `-gen13-1r` if one is added) for the root disk.
+- **Rancher Manager VMs:** `08_create_rancher_vms.sh` pins each to its node (`RANCHER_VM_PLACEMENT`) and refuses to run unless the image's class is in the gen10 domain.
+
+A VM that ends up on the wrong generation still keeps its disk in the right domain (strict mode). Only its CPU and memory are on the wrong side, reading its disk over the storage network.
+
+## Check where things are
+
+    Scripts/harvester-storage-where              # everything
+    Scripts/harvester-storage-where --problems   # only what's wrong (exit 1 if any)
+
+Volumes: `OK` / `WRONG-DOMAIN` (a replica outside its domain) / `NO-DOMAIN` (no nodeSelector). VMs: `OK` / `CPU-ELSEWHERE`. `07` runs it at the end.
+
+## Trade-offs
+
+- **Three gen13 nodes, three replicas:** there is no fourth gen13 node to rebuild onto. While one is down or in maintenance, its volumes run degraded until it returns. That's the cost of the boundary.
+- `vmstate-persistence` (Harvester's class for persistent EFI/TPM state) has no nodeSelector, so **in strict mode a VM with persistent EFI/TPM state can't get that volume**. No VM uses it today.
+- StorageClass parameters are immutable. To change a domain class, delete it (no volumes on it) and re-run `07`.

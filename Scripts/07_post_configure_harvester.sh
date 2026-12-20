@@ -16,7 +16,13 @@ set -euo pipefail
 #      Applies the e1000e NIC workaround to gen10 nodes (CloudInit + live)
 #   2. Creates the storage ClusterNetwork + one VlanConfig per hardware gen
 #   3. Creates the untagged VM network on the built-in mgmt cluster network
-#   4. Creates the 1-replica, best-effort-locality StorageClass
+#      Tags Longhorn nodes with their gen (storage domain)
+#   4. Storage domains (STORAGE_DOMAIN_CLASSES): one StorageClass per domain
+#      (<gen>-<replicas>r, nodeSelector = gen tag), the default class, and
+#      Longhorn strict mode; without domains, the 1-replica local class.
+#      rancher-monitoring's volumes are moved to the default domain class,
+#      and every image carries its domain. See DeepDive/Storage_Domains.md;
+#      check placement any time with Scripts/harvester-storage-where
 #   5. Applies the storage-network setting (rancher-monitoring is disabled
 #      first so no Longhorn volume is attached, as Harvester requires)
 #   6. Enables the rancher-monitoring add-on
@@ -105,6 +111,27 @@ if [[ -n "${NODE_GENS:-}" ]]; then
       else
         echo "    WARN: node ${node} not found (not joined yet?) — label it after it joins"
       fi
+    done
+  done
+fi
+
+# ---------------------------------------------------------------------------
+# Storage domains, part 1: Longhorn node tags = hardware generation.
+# A StorageClass with nodeSelector "<gen>" places replicas only on nodes
+# tagged "<gen>" (see DeepDive/Storage_Domains.md). Every node gets exactly
+# its gen tag, so strict mode (below) leaves untagged-class volumes nowhere.
+# ---------------------------------------------------------------------------
+if [[ -n "${STORAGE_DOMAIN_CLASSES:-}" && -n "${NODE_GENS:-}" ]]; then
+  echo "==> Tagging Longhorn nodes with their storage domain (gen)"
+  for gen in ${NODE_GENS}; do
+    nodes_var="NODES_${gen}"
+    for node in ${!nodes_var}; do
+      if ! wait_for "Longhorn node ${node}" 300 kubectl -n longhorn-system get nodes.longhorn.io "${node}"; then
+        echo "    WARN: no Longhorn node ${node} — tag it after it joins"; continue
+      fi
+      kubectl -n longhorn-system patch nodes.longhorn.io "${node}" --type merge \
+        -p "$(jq -cn --arg g "${gen}" '{spec: {tags: [$g]}}')" >/dev/null
+      echo "    ${node} -> tag ${gen}"
     done
   done
 fi
@@ -357,10 +384,88 @@ EOF
 fi
 
 # ---------------------------------------------------------------------------
-# Local StorageClass — for workloads that replicate their own data (etcd).
-# StorageClass parameters are immutable, so only create it when missing.
+# Storage domains, part 2: one StorageClass per domain, named for where its
+# data lives (<gen>-<replicas>r), the default class, and strict mode.
+# StorageClass parameters are immutable: an existing class is only checked.
 # ---------------------------------------------------------------------------
-if [[ -n "${LOCAL_STORAGE_CLASS:-}" ]]; then
+# domain_class_field <class> <field: tag|replicas|locality>
+domain_class_field() {
+  local entry name tag replicas locality
+  for entry in ${STORAGE_DOMAIN_CLASSES:-}; do
+    IFS=: read -r name tag replicas locality <<< "${entry}"
+    [[ "${name}" == "$1" ]] || continue
+    case "$2" in tag) echo "${tag}";; replicas) echo "${replicas}";; locality) echo "${locality}";; esac
+    return 0
+  done
+  return 1
+}
+# Parameters for an image's own lh-<uid> class (VM root disks use THAT class,
+# not the one picked in the UI), so images carry the domain too.
+domain_image_params() {
+  jq -cn --arg tag "$(domain_class_field "$1" tag)" --arg r "$(domain_class_field "$1" replicas)" \
+    --arg loc "$(domain_class_field "$1" locality)" \
+    '{numberOfReplicas: $r, dataLocality: $loc, nodeSelector: $tag, staleReplicaTimeout: "30",
+      migratable: "true", encrypted: "false"}'
+}
+
+if [[ -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
+  echo "==> Storage domain classes"
+  for entry in ${STORAGE_DOMAIN_CLASSES}; do
+    IFS=: read -r sc tag replicas locality <<< "${entry}"
+    if kubectl get storageclass "${sc}" >/dev/null 2>&1; then
+      have=$(kubectl get storageclass "${sc}" -o jsonpath='{.parameters.nodeSelector}/{.parameters.numberOfReplicas}')
+      if [[ "${have}" == "${tag}/${replicas}" ]]; then
+        echo "    ${sc}: exists (nodeSelector ${tag}, ${replicas} replicas)"
+      else
+        echo "    WARN: ${sc} exists with nodeSelector/replicas ${have}, expected ${tag}/${replicas} (immutable: delete and re-run)" >&2
+      fi
+      continue
+    fi
+    echo "    ${sc}: ${replicas} replica(s) on nodes tagged ${tag}, dataLocality ${locality}"
+    kubectl apply -f - <<EOF
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ${sc}
+  annotations:
+    homelab.kubernerdes.com/storage-domain: ${tag}
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "${replicas}"
+  dataLocality: "${locality}"
+  nodeSelector: "${tag}"
+  staleReplicaTimeout: "30"
+  migratable: "true"
+  encrypted: "false"
+  dataEngine: "v1"
+EOF
+  done
+
+  if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
+    echo "==> Default StorageClass -> ${STORAGE_DOMAIN_DEFAULT_CLASS}"
+    for sc in $(kubectl get storageclass -o name); do
+      want=false; [[ "${sc}" == "storageclass.storage.k8s.io/${STORAGE_DOMAIN_DEFAULT_CLASS}" ]] && want=true
+      kubectl annotate "${sc}" storageclass.kubernetes.io/is-default-class="${want}" --overwrite >/dev/null
+    done
+  fi
+
+  if [[ "${LONGHORN_STRICT_SELECTORS:-false}" == "true" ]]; then
+    echo "==> Longhorn strict mode: volumes without a domain (nodeSelector) can't place replicas"
+    for s in allow-empty-node-selector-volume allow-empty-disk-selector-volume; do
+      kubectl -n longhorn-system patch settings.longhorn.io "${s}" --type merge -p '{"value":"false"}' >/dev/null
+      echo "    ${s}=false"
+    done
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# Local StorageClass (no storage domains configured) — for workloads that
+# replicate their own data (etcd). Immutable, so only created when missing.
+# ---------------------------------------------------------------------------
+if [[ -n "${LOCAL_STORAGE_CLASS:-}" && -z "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
   echo "==> Creating StorageClass ${LOCAL_STORAGE_CLASS} (1 replica, best-effort locality)"
   if kubectl get storageclass "${LOCAL_STORAGE_CLASS}" >/dev/null 2>&1; then
     echo "    already exists — leaving as-is"
@@ -444,6 +549,39 @@ if [[ -n "${STORAGE_NETWORK_VLAN:-}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# Storage domains, part 3: rancher-monitoring's values hard-code
+# storageClassName: harvester-longhorn (Prometheus, Alertmanager, Grafana),
+# which has no domain. Point them at the default domain class; volumes it
+# already made on another class are deleted while the add-on is off (on a
+# fresh build that's minutes of metrics), and come back on the new class.
+# ---------------------------------------------------------------------------
+MON_NS=cattle-monitoring-system
+if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
+  values=$(kubectl -n "${MON_NS}" get addon rancher-monitoring -o jsonpath='{.spec.valuesContent}')
+  stray_pvcs=$(kubectl -n "${MON_NS}" get pvc -o json | jq -r --arg sc "${STORAGE_DOMAIN_DEFAULT_CLASS}" \
+    '.items[] | select(.spec.storageClassName != $sc) | .metadata.name')
+  if grep -qE "storageClassName: (harvester-longhorn|longhorn)\$" <<< "${values}" || [[ -n "${stray_pvcs}" ]]; then
+    echo "==> Moving rancher-monitoring storage to ${STORAGE_DOMAIN_DEFAULT_CLASS}"
+    wait_for "rancher-monitoring add-on idle" 600 \
+      sh -c "kubectl -n ${MON_NS} get addon rancher-monitoring -o jsonpath='{.status.conditions[?(@.type==\"InProgress\")].status}' | grep -qx False"
+    if [[ "$(kubectl -n "${MON_NS}" get addon rancher-monitoring -o jsonpath='{.spec.enabled}')" == "true" ]]; then
+      kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge -p '{"spec":{"enabled":false}}'
+      wait_for "rancher-monitoring add-on idle (disabled)" 600 \
+        sh -c "kubectl -n ${MON_NS} get addon rancher-monitoring -o jsonpath='{.status.conditions[?(@.type==\"InProgress\")].status}' | grep -qx False"
+    fi
+    wait_for "monitoring volumes detached" 600 \
+      sh -c "! kubectl -n longhorn-system get volumes.longhorn.io -o json | jq -e '.items[] | select(.status.kubernetesStatus.namespace==\"${MON_NS}\" and .status.state==\"attached\")' >/dev/null"
+    for pvc in ${stray_pvcs}; do
+      kubectl -n "${MON_NS}" delete pvc "${pvc}" --wait=false && echo "    deleted PVC ${pvc} (not on ${STORAGE_DOMAIN_DEFAULT_CLASS})"
+    done
+    new_values=$(sed -E "s/storageClassName: (harvester-longhorn|longhorn)\$/storageClassName: ${STORAGE_DOMAIN_DEFAULT_CLASS}/" <<< "${values}")
+    kubectl -n "${MON_NS}" patch addon rancher-monitoring --type merge \
+      -p "$(jq -cn --arg v "${new_values}" '{spec: {valuesContent: $v}}')"
+    echo "    add-on values now use ${STORAGE_DOMAIN_DEFAULT_CLASS}; re-enabled below"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # Rancher Monitoring add-on
 # ---------------------------------------------------------------------------
 echo "==> Enabling rancher-monitoring add-on"
@@ -483,6 +621,23 @@ else
     resource_name=$(k8s_name "${basename_file%.qcow2}")
     image_url="${IMAGES_BASE_URL}/${basename_file}"
 
+    if [[ -n "${STORAGE_DOMAIN_DEFAULT_CLASS:-}" ]]; then
+      # Image in the default domain: VMs built from it get disks there too.
+      # Specs are largely immutable, so existing images are left alone.
+      img_sc="${STORAGE_DOMAIN_DEFAULT_CLASS}"
+      resource_name="${resource_name}-${img_sc}"
+      if kubectl -n default get virtualmachineimage "${resource_name}" >/dev/null 2>&1; then
+        echo "    Image ${resource_name}: exists — leaving as-is"; continue
+      fi
+      echo "    Importing image: ${basename_file} (resource: ${resource_name}, domain ${img_sc})"
+      jq -n --arg name "${resource_name}" --arg sc "${img_sc}" --arg disp "${basename_file} (${img_sc})" \
+        --arg url "${image_url}" --argjson params "$(domain_image_params "${img_sc}")" \
+        '{apiVersion: "harvesterhci.io/v1beta1", kind: "VirtualMachineImage",
+          metadata: {name: $name, namespace: "default", annotations: {"harvesterhci.io/storageClassName": $sc}},
+          spec: {displayName: $disp, sourceType: "download", url: $url,
+                 targetStorageClassName: $sc, storageClassParameters: $params}}' | kubectl apply -f -
+      continue
+    fi
     echo "    Importing image: ${basename_file} (resource: ${resource_name})"
     kubectl apply -f - <<EOF
 apiVersion: harvesterhci.io/v1beta1
@@ -513,26 +668,18 @@ if [[ -n "${RANCHER_IMAGE_NAME:-}" && -n "${LOCAL_STORAGE_CLASS:-}" ]]; then
   if kubectl -n default get virtualmachineimage "${RANCHER_IMAGE_NAME}" >/dev/null 2>&1; then
     echo "    already exists — leaving as-is"
   else
-    kubectl apply -f - <<EOF
-apiVersion: harvesterhci.io/v1beta1
-kind: VirtualMachineImage
-metadata:
-  name: ${RANCHER_IMAGE_NAME}
-  namespace: default
-  annotations:
-    harvesterhci.io/storageClassName: ${LOCAL_STORAGE_CLASS}
-spec:
-  displayName: "${RANCHER_IMAGE_DISPLAY_NAME}"
-  sourceType: download
-  url: "${IMAGES_BASE_URL}/${RANCHER_IMAGE_FILE}"
-  targetStorageClassName: ${LOCAL_STORAGE_CLASS}
-  storageClassParameters:
-    numberOfReplicas: "1"
-    dataLocality: "best-effort"
-    staleReplicaTimeout: "30"
-    migratable: "true"
-    encrypted: "false"
-EOF
+    if domain_class_field "${LOCAL_STORAGE_CLASS}" tag >/dev/null; then
+      rancher_params=$(domain_image_params "${LOCAL_STORAGE_CLASS}")   # includes the gen10 nodeSelector
+    else
+      rancher_params='{"numberOfReplicas":"1","dataLocality":"best-effort","staleReplicaTimeout":"30","migratable":"true","encrypted":"false"}'
+    fi
+    jq -n --arg name "${RANCHER_IMAGE_NAME}" --arg sc "${LOCAL_STORAGE_CLASS}" \
+      --arg disp "${RANCHER_IMAGE_DISPLAY_NAME}" --arg url "${IMAGES_BASE_URL}/${RANCHER_IMAGE_FILE}" \
+      --argjson params "${rancher_params}" \
+      '{apiVersion: "harvesterhci.io/v1beta1", kind: "VirtualMachineImage",
+        metadata: {name: $name, namespace: "default", annotations: {"harvesterhci.io/storageClassName": $sc}},
+        spec: {displayName: $disp, sourceType: "download", url: $url,
+               targetStorageClassName: $sc, storageClassParameters: $params}}' | kubectl apply -f -
   fi
 fi
 
@@ -632,6 +779,12 @@ if [[ "${HARVESTER_CERT:-}" == "letsencrypt" ]]; then
     exit 1
   fi
   echo "    ${kcs[*]} work with the new certificate"
+fi
+
+if [[ -n "${STORAGE_DOMAIN_CLASSES:-}" ]]; then
+  echo
+  echo "==> Storage placement (Scripts/harvester-storage-where; image downloads may still be running)"
+  HARVESTER_KUBECONFIG="${KUBECONFIG_HARVESTER}" "${SCRIPT_DIR}/harvester-storage-where" || true
 fi
 
 echo

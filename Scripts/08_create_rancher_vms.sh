@@ -106,6 +106,17 @@ if [[ "${IMAGE_SC_REPLICAS}" != "1" || "${IMAGE_SC_LOCALITY}" != "best-effort" ]
   echo "ERROR: image StorageClass is not 1 replica / best-effort — refusing to build etcd VMs on it" >&2
   exit 1
 fi
+# Storage domains: the image's class must pin its data to the local class's
+# domain (gen10), or the Rancher VMs' disks could land on the other gen.
+want_tag=$(kubectl get storageclass "${LOCAL_STORAGE_CLASS}" -o jsonpath='{.parameters.nodeSelector}' 2>/dev/null || true)
+if [[ -n "${want_tag}" ]]; then
+  IMAGE_SC_TAG=$(kubectl get storageclass "${IMAGE_SC}" -o jsonpath='{.parameters.nodeSelector}')
+  echo "    image StorageClass nodeSelector=${IMAGE_SC_TAG:-<none>} (want ${want_tag})"
+  if [[ "${IMAGE_SC_TAG}" != "${want_tag}" ]]; then
+    echo "ERROR: image ${RANCHER_IMAGE_NAME} is not in storage domain ${want_tag} — re-import it with 07" >&2
+    exit 1
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # 2. Namespace, keypair, cloud-init secrets

@@ -89,10 +89,20 @@ export HARVESTER_STATIC_ROUTES="172.18.0.0/16=10.10.12.14"
 # (consumed by 07_post_configure_harvester.sh and 08_create_rancher_vms.sh)
 # ---------------------------------------------------------------------------
 export VM_NETWORK_NAME="vmnet-vms"                     # untagged, on the built-in mgmt cluster network
-export LOCAL_STORAGE_CLASS="harvester-longhorn-local-1r"  # 1 replica, best-effort locality (strict-local is rejected by Harvester)
+
+# Storage domains (07_post_configure_harvester.sh; see DeepDive/Storage_Domains.md).
+# Each gen's Longhorn nodes are tagged with the gen name; a volume's replicas
+# only go to nodes carrying the tag its StorageClass selects, so the class
+# name says where the data lives. Entries: <class>:<gen tag>:<replicas>:<dataLocality>
+#   gen13-3r  everything by default (VMs, images, monitoring): one copy on each gen13 node
+#   gen10-1r  Rancher Manager etcd VMs only (etcd replicates itself)
+export STORAGE_DOMAIN_CLASSES="gen13-3r:gen13:3:disabled gen10-1r:gen10:1:best-effort"
+export STORAGE_DOMAIN_DEFAULT_CLASS="gen13-3r"   # default StorageClass; general images and monitoring use it
+export LONGHORN_STRICT_SELECTORS="true"          # a volume with no domain can't place replicas anywhere
+export LOCAL_STORAGE_CLASS="gen10-1r"            # 1 replica, best-effort locality (strict-local is rejected by Harvester)
 export RANCHER_IMAGE_FILE="SL-Micro.x86_64-6.2-Base-qcow-GM.qcow2"
-export RANCHER_IMAGE_NAME="sl-micro-x86-64-6-2-local-1r"
-export RANCHER_IMAGE_DISPLAY_NAME="sl-micro.x86_64-6.2-local-1r"
+export RANCHER_IMAGE_NAME="sl-micro-x86-64-6-2-gen10-1r"
+export RANCHER_IMAGE_DISPLAY_NAME="sl-micro.x86_64-6.2-gen10-1r"
 export RANCHER_VM_NAMESPACE="vms-rancher"
 export RANCHER_VM_PLACEMENT="rancher-01:nuc-01 rancher-02:nuc-02 rancher-03:nuc-03"
 export RANCHER_VM_CPU="4"
