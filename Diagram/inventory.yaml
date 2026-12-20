@@ -126,8 +126,8 @@ lab_switches:
       5: [nuc-05, stor]
       6: [nuc-06, stor]
       7: [nuc-00, mgmt]
-      8: [snuc-01, host]     # SNUC EES24e2Fr8 eth0, 10.10.15.111 (prime) · added 2026-12-18
-      9: [snuc-01-storage, host]   # SNUC EES24e2Fr8 second NIC (storage) · added 2026-12-18 · TODO revisit: sole SNUC → own Harvester node group, likely no storage NIC needed
+      8: [snuc-01, host]     # SNUC EES24e2Fr8 enp1s0, 10.10.12.11 (homelab, MLM server) · left Harvester 2026-12-19
+      9: [snuc-01-nic2, host]   # SNUC EES24e2Fr8 second NIC (enp2s0) · unused since 2026-12-19, can be unplugged
       14: [dgx-spark, host]   # NVIDIA DGX Spark (not drawn as a card yet)
   mikrotik:
     name: "mikrotik-switch"

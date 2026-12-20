@@ -20,7 +20,7 @@ Power figures are whole-system estimates in watts (PSU losses not included). Rat
 | nuc-05 | Harvester · worker (gen13) | NUC13ANHi7 | i7-1360P | 12C / 16T | 64 | 2 TB SSD + 1 TB NVMe | 2.5G | 10 | 35 | 64 |
 | nuc-06 | Harvester · worker (gen13) | NUC13ANHi7 | i7-1360P | 12C / 16T | 64 | 2 TB SSD + 1 TB NVMe | 2.5G | 10 | 35 | 64 |
 | nuc-07 | Spare gen10 NUC (was jarvis until Hermes moved to a VM on nuc-00) · 10.10.15.107 | NUC10 (gen10) | ? | ? | ? | ? | 1G | 7 | 10 | 65 |
-| snuc-01 | SNUC EES24e2Fr8 (2× NIC + BMC) · 10.10.15.111 | SNUC EES24e2Fr8 | ? | ? | ? | ? | 2.5G ? | ? | ? | ? |
+| snuc-01 | SUSE Multi-Linux Manager server, SLES 15 SP7 · 10.10.12.11 (alias mlm) · 2× NIC + BMC, headless (ttyS4) | SNUC EES24e2Fr8 | Ryzen 7 PRO 8840U | 8C / 16T | 32 | 1 TB NVMe | 2.5G | ? | ? | ? |
 | truenas | NAS / NFS, backups (TrueNAS SCALE) | ASUS X99-PRO/USB 3.1 | Xeon E5-2630 v3 | 8C / 16T | 94 | 1 TB SSD (OS) + 3× 4 TB HDD (pool) | 1G + 2× 1G LAG | 80 | 120 | 200 |
 | spark-e | GPU / AI host (optional) | NVIDIA DGX Spark | GB10 Grace Blackwell | 20C | 128 (unified) | ? | 2.5G ? | 40 ¹ | 100 ¹ | 240 ¹ |
 | **Systems total** | | | | | | | | **184** | **439** | **946** |
@@ -87,6 +87,7 @@ Infrastructure IPs (homelab, 10.10.12.x), the same for every environment:
 | 10.10.12.3 | mikrotik-switch | 1G NUC switch |
 | 10.10.12.9 | nuc-00-02 | Bastion / secondary DNS VM on nuc-00 |
 | 10.10.12.10 | nuc-00 | Admin host (BIND, dhcpd, PXE/Apache, Vault, libvirt) |
+| 10.10.12.11 | snuc-01 (mlm) | SUSE Multi-Linux Manager server, SLES 15 SP7 (left the prime Harvester cluster 2026-12-19) |
 | 10.10.12.7 | truenas | NAS / NFS (TrueNAS SCALE) |
 | 10.10.12.13 | litellm | LiteLLM proxy VM on nuc-00 |
 | 10.10.12.14 | ts-onprem | Tailscale subnet router VM on nuc-00 (⇄ AWS VPC) |

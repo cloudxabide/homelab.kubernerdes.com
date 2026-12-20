@@ -89,7 +89,7 @@ the Elastic IP, and run 09 + 10 from nuc-00 (details: "First deploy, before Tail
 
 | Environment | Description | Subnet | Domain | Nodes |
 |:-----------:|:------------|:------:|:-------|:------|
-| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00 (+ VMs: nuc-00-02, librenms, litellm, ts-onprem, jarvis) |
+| **Homelab** | Common infrastructure utilized by any of the other Environments | 10.10.12.0/24 | homelab.kubernerdes.com | nuc-00 (+ VMs: nuc-00-02, librenms, litellm, ts-onprem, jarvis), snuc-01 (SUSE Multi-Linux Manager) |
 | **Enclave** | SUSE software synced via Hauler, served from a local Harbor registry (air-gapped) | 10.10.13.0/24 | enclave.kubernerdes.com | nuc-01 … nuc-06 |
 | **Community** | SUSE/upstream bits pulled from public registries | 10.10.14.0/24 | community.kubernerdes.com | nuc-01 … nuc-06 |
 | **Prime** | SUSE software pulled from the Prime registry over the internet | 10.10.15.0/24 | prime.kubernerdes.com | nuc-01 … nuc-06 |
@@ -205,7 +205,7 @@ All IPs are derived from `${IP_PREFIX}` defined in `env.sh`.
 
 Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.51`
 
-Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt, Harbor in Docker Compose as `harbor.<env>`), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
+Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt, Harbor in Docker Compose as `harbor.<env>`), snuc-01 (.11, alias mlm: SUSE Multi-Linux Manager on SLES 15 SP7), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
 
 ### Other reserved ranges (keep these from overlapping)
 

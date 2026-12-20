@@ -148,8 +148,8 @@ Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 | 5 | nuc-05 | enp0s13f0u1 | 128T |  |
 | 6 | nuc-06 | enp0s13f0u1 | 128T |  |
 | 7 | nuc-00 | eth0 | 12 | 2.5G |
-| 8 | snuc-01 | eth0 | 12 |  |
-| 9 | snuc-01-storage |  |  |  |
+| 8 | snuc-01 | enp1s0 | 12 | 2.5G |
+| 9 | snuc-01 (2nd NIC) | enp2s0 | unused |  |
 | 10 |  |  |  |  |
 | 11 |  |  |  |  |
 | 12 |  |  |  |  |
@@ -160,7 +160,7 @@ Port 16 ↔ MikroTik port 16 and the empty SFP+ cages are from the photo.
 | 17 (SFP+) |  |  |  |  |
 | 18 (SFP+) |  |  |  |  |
 
-> **TODO, revisit:** snuc-01 storage interface (port 9). snuc-01 is the only SNUC, so it will likely go in its own Harvester node group rather than sharing the NUCs' storage network (VLAN 128). If so, it doesn't need a storage interface and port 9 can be freed.
+> snuc-01 left the Harvester cluster on 2026-12-19 and is now the homelab SUSE Multi-Linux Manager server (10.10.12.11). Its second NIC (port 9) is unused and can be unplugged.
 
 ---
 
