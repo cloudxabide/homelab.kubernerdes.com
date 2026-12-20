@@ -2,7 +2,7 @@
 
 `patch.yml` patches every host in `inventory/hosts.yml`, in this order:
 
-1. **infra_vms** (nuc-00-02, librenms, litellm, ts-onprem, jarvis), one at a time
+1. **infra_vms** (nuc-00-02, librenms, litellm, ts-onprem, jarvis) and **servers** (snuc-01), one at a time
 2. **rancher** (rancher-01..03), one at a time; after a reboot it waits for `rke2-server` and port 6443, then 60 s for etcd
 3. **admin** (nuc-00) last; patched, but only rebooted when asked, since every infra VM runs on it
 

@@ -10,8 +10,8 @@
 # both with NOPASSWD: ALL and with a sudoers allow-list such as
 # Files/nuc-00-02/etc/sudoers.d/mansible. Keep the two in step.
 
-- name: Patch infra VMs, one at a time
-  hosts: infra_vms
+- name: Patch infra VMs and servers, one at a time
+  hosts: infra_vms:servers
   serial: 1
   gather_facts: false
   tasks:

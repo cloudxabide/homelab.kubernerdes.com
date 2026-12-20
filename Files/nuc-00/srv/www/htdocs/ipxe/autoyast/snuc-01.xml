@@ -12,6 +12,9 @@
     passwordless sudo like nuc-00. root and mansible get the lab bootstrap
     password: change both after the install.
   - Headless: serial console on ttyS4 (BMC SOL).
+  - A pre-script wipes /dev/nvme0n1 first: the first install (2026-12-19) failed
+    with "cannot find /dev/nvme0n1" over the old Harvester partitions and
+    worked once the disk was wiped.
 -->
 <profile xmlns="http://www.suse.com/1.0/yast2ns" xmlns:config="http://www.suse.com/1.0/configns">
 
@@ -21,6 +24,28 @@
       <final_reboot config:type="boolean">true</final_reboot>
     </mode>
   </general>
+
+  <!-- Runs before storage is probed (re-probed afterwards because of rerun) -->
+  <scripts>
+    <pre-scripts config:type="list">
+      <script>
+        <filename>wipe-nvme0n1.sh</filename>
+        <interpreter>shell</interpreter>
+        <rerun config:type="boolean">true</rerun>
+        <source><![CDATA[#!/bin/sh
+D=/dev/nvme0n1
+[ -b "$D" ] || { echo "no $D, leaving disks alone"; exit 0; }
+for p in ${D}p*; do [ -b "$p" ] && wipefs -a "$p"; done
+wipefs -a "$D"
+S=$(blockdev --getsz "$D")
+dd if=/dev/zero of="$D" bs=1M count=10 conv=fsync status=none
+dd if=/dev/zero of="$D" bs=512 seek=$((S - 20480)) count=20480 conv=fsync status=none
+blockdev --rereadpt "$D" || true
+udevadm settle
+]]></source>
+      </script>
+    </pre-scripts>
+  </scripts>
 
   <suse_register>
     <do_registration config:type="boolean">false</do_registration>
