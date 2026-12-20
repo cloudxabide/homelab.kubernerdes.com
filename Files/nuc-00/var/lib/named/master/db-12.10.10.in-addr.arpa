@@ -1,6 +1,6 @@
 $TTL 2D
 12.10.10.in-addr.arpa.   IN SOA nuc-00.homelab.kubernerdes.com. root.homelab.kubernerdes.com. (
-                        2026121901	; serial
+                        2026121902	; serial
                         1D              ; refresh
                         2H              ; retry
                         1W              ; expiry
@@ -15,7 +15,7 @@ $TTL 2D
 7	IN	PTR	truenas.homelab.kubernerdes.com.
 9	IN	PTR	nuc-00-02.homelab.kubernerdes.com.
 10	IN	PTR	nuc-00.homelab.kubernerdes.com.
-11	IN	PTR	snuc-01.homelab.kubernerdes.com.
+11	IN	PTR	mlm.homelab.kubernerdes.com.	; snuc-01: reverse follows the role name (MLM)
 12	IN	PTR	librenms.homelab.kubernerdes.com.
 13	IN	PTR	litellm.homelab.kubernerdes.com.
 14	IN	PTR	ts-onprem.homelab.kubernerdes.com.
