@@ -4,7 +4,7 @@ The prime (and community) Harvester cluster has two hardware generations:
 
 | Domain | Nodes | Role | Holds |
 |:--|:--|:--|:--|
-| `gen13` | nuc-04, nuc-05, nuc-06 | workers | **everything by default**: VMs, their disks, images, monitoring |
+| `gen13` | nuc-04, nuc-05, nuc-06 | workers | **everything by default**: VMs, their disks, images |
 | `gen10` | nuc-01, nuc-02, nuc-03 | control plane | only what is placed there on purpose: platform services (Harvester's monitoring) and Rancher Manager etcd VMs |
 
 **Rule:** a volume's replicas, and the VM using it, stay inside one domain. Nothing spans both generations.
