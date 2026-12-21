@@ -1,0 +1,23 @@
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /                       btrfs  defaults                      0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /var                    btrfs  subvol=/@/var                 0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /usr/local              btrfs  subvol=/@/usr/local           0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /tmp                    btrfs  subvol=/@/tmp                 0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /srv                    btrfs  subvol=/@/srv                 0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /root                   btrfs  subvol=/@/root                0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /opt                    btrfs  subvol=/@/opt                 0  0
+UUID=c14df4ae-4ad6-4856-968d-fa327dc80d07  /home                   xfs    defaults                      0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /boot/grub2/x86_64-efi  btrfs  subvol=/@/boot/grub2/x86_64-efi  0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /boot/grub2/i386-pc     btrfs  subvol=/@/boot/grub2/i386-pc  0  0
+UUID=e6beced4-5e6e-4041-a9c9-d5a52161e0e4  swap                    swap   defaults                      0  0
+UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /.snapshots             btrfs  subvol=/@/.snapshots          0  0
+UUID=E9FC-7FF3                             /boot/efi               vfat   utf8                          0  2
+# Managed devices and directories follow...
+/dev/mapper/vg_data-lv_libvirt_images /data/var/lib/libvirt/images/ ext4 defaults 0 0
+/dev/mapper/vg_data-lv_harbor_data /data/harbor xfs defaults 0 0
+/dev/mapper/vg_data-lv_www /data/srv/www/ ext4 defaults 0 0
+# BIND Mounts
+/data/var/lib/libvirt/images/ /var/lib/libvirt/images/ none bind 0 0
+/data/srv/www/ /srv/www none bind 0 0
+# ISO Mounts follow... (after the /srv/www bind mount they live under)
+/srv/www/htdocs/images/openSUSE-Leap-15.6-DVD-x86_64-Media.iso /srv/www/htdocs/OS/openSUSE-Leap-15.6-DVD-x86_64-Media iso9660 ro,nofail 0 0
+/srv/www/htdocs/images/SLE-15-SP7-Full-x86_64-GM-Media1.iso /srv/www/htdocs/OS/SLE-15-SP7-Full-x86_64-GM-Media1 iso9660 ro,nofail 0 0
