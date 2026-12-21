@@ -208,11 +208,11 @@ harvester:
       what: "SUSE Observability (StackState)"
       vip: "10.10.15.40"
       dns: "observability.prime"
-      k8s: "RKE2 v1.34.12"
-      vms: [{name: observability-01, ip: ".41"}, {name: observability-02, ip: ".42"}, {name: observability-03, ip: ".43"}]
+      k8s: "RKE2 v1.34.13"
+      vms: [{name: "observability-pool1-* ×3", ip: "DHCP"}]
       apps:
-        - {icon: suse, name: "SUSE Observability", note: "8 vCPU · 16 GB per node"}
-        - {icon: certmanager, name: "cert-manager",    note: "v1.19.2 · Vault ClusterIssuer"}
+        - {icon: suse, name: "SUSE Observability 2.13.1", note: "8 vCPU · 16 GB per node"}
+        - {icon: certmanager, name: "cert-manager",    note: "v1.19.2 · no ClusterIssuer (LE wildcard secret)"}
     - name: "apps"
       icon: glyph-shield
       what: "applications cluster"
@@ -265,7 +265,7 @@ spares:
 # Reuses harvester.* (nodes, clusters, VIPs) above; this section only adds the Kubernetes layer.
 # Sources: Scripts/env.d/prime.sh, 07_post_configure_harvester.sh, 08_create_rancher_vms.sh,
 # install_RKE2.sh, 20/21/30_*.sh, db.prime zone, and live kubectl/helm reads of
-# prime-harvester + prime-rancher (2026-11-24). "?" = not known yet; status: planned = not deployed yet.
+# prime-harvester + prime-rancher (2026-11-24), prime-observability + apps (2026-12-21). "?" = not known yet; status: planned = not deployed yet.
 kubernetes:
   title: "Kubernerdes Homelab · Kubernetes"
   env: "prime"
@@ -280,7 +280,7 @@ kubernetes:
   endpoints:   # DNS name → VIP, served by the Harvester load balancer
     - {dns: "harvester.prime", ip: "10.10.15.100", ports: "443 · 6443", backend: "Harvester LB ingress-expose → Harvester nodes", icon: harvester}
     - {dns: "rancher.prime",   ip: "10.10.15.30",  ports: "80 · 443 · 6443 · 9345", backend: "Harvester LB → rancher-0[1-3]", icon: rancher}
-    - {dns: "observability.prime", ip: "10.10.15.40", ports: "443 · 6443 · 9345", backend: "planned · Harvester LB ? → observability-0[1-3]", icon: suse}
+    - {dns: "observability.prime", ip: "10.10.15.40", ports: "80 · 443 · 6443 · 9345", backend: "Harvester LB lb-o11y → observability-pool1-* (API + ingress)", icon: suse}
     - {dns: "apps.prime",      ip: "10.10.15.50",  ports: "6443 · 9345", backend: "Harvester LB lb-apps-mgmt → apps-control-plane-* (API)", icon: kubernetes}
     - {dns: "*.apps.prime",    ip: "10.10.15.51",  ports: "80 · 443", backend: "Harvester LB lb-apps → apps-worker-nodes-* (ingress)", icon: glyph-nic}
   trust:
@@ -307,17 +307,16 @@ kubernetes:
         - {icon: suse,        name: "Fleet 0.14.3",           note: "GitOps · fleet-default / fleet-local"}
         - {icon: suse,        name: "Rancher Turtles 0.25.10", note: "Cluster API · cattle-turtles-system"}
     observability:
-      status: planned
-      provisioned: "by Rancher · Harvester node driver"
-      vm_size: "8 vCPU · 16 GiB · ?"
+      provisioned: "by Rancher · Harvester node driver · 1 pool × 3 (control-plane,etcd,worker)"
+      vm_size: "8 vCPU · 16 GiB · 40 GiB"
       vm_sc: "gen13-3r (image *-gen13-3r) · node affinity nuc-gen=gen13"
-      namespace: "?"
-      ingress: "ingress-nginx · tls-observability-ingress"
-      pvc_sc: "harvester CSI → gen13-3r (default)"
+      namespace: "vms-observability"
+      ingress: "rke2-ingress-nginx 1.15.1 · tls-observability-ingress (LE wildcard)"
+      pvc_sc: "harvester CSI → gen13-3r (default) · ~375 GiB"
     apps:
       provisioned: "by Rancher · Harvester node driver"
       vm_size: "4 vCPU · 8 GiB · 40 GiB · 3 control-plane + 3 worker"
-      vm_sc: "control-plane: gen10 (nuc-gen=gen10) · worker-nodes: gen13 (nuc-gen=gen13, image *-gen13-3r)"
+      vm_sc: "control-plane → gen10 · worker-nodes → gen13 (affinity + image)"
       namespace: "vms-apps"
       ingress: "ingress-nginx · *.apps.prime"
       pvc_sc: "harvester CSI → gen13-3r (default)"
@@ -329,8 +328,9 @@ kubernetes:
     roles: {gen10: "control-plane", gen13: "worker"}
     storage_nics: {gen10: "enp0s20f0u4", gen13: "enp0s13f0u1"}
     storage_classes:
-      - {name: "gen13-3r", note: "default · 3 replicas, one per gen13 node · VMs, images, monitoring"}
-      - {name: "gen10-1r", note: "1 replica on gen10 · best-effort locality · Rancher etcd VMs"}
+      - {name: "gen13-3r", note: "default · 3 replicas, one per gen13 node · workload VMs, images, O11y"}
+      - {name: "gen10-3r", note: "3 replicas, one per gen10 node · rancher-monitoring"}
+      - {name: "gen10-1r", note: "1 replica on gen10 · best-effort locality · Rancher + apps control-plane VMs"}
     storage_classes_other: "Longhorn tags = gen · strict mode: no-domain classes (harvester-longhorn) can't place data"
     images:   # display names, namespace default
       - "SLM 6.2 · gen13-3r"

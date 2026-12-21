@@ -319,8 +319,9 @@ for e in eps:
         ny += 26
     chip(lx, ny + 24, lbl, "#f0883e" if "planned" in e["backend"] or "?" in e["backend"] else LABC)
     lx += lw + 6
-S.text(spx[1] + 16, ny + 66, "ippool-rancher → lb-rancher (workloadType vm, VM label) · ingress-expose → .100", 11, MUTED, 400)
-S.text(spx[1] + 16, ny + 84, "orange = planned, no pool yet", 11, "#f0883e", 400)
+S.text(spx[1] + 16, ny + 66, "one single-IP pool + LB per VIP (ippool-*, lb-*) · ingress-expose → .100", 11, MUTED, 400)
+if any("planned" in e["backend"] or "?" in e["backend"] for e in eps):
+    S.text(spx[1] + 16, ny + 84, "orange = planned, no pool yet", 11, "#f0883e", 400)
 
 # storage
 subpanel(spx[2], "Storage", "Longhorn on the storage network", "longhorn")
@@ -332,11 +333,13 @@ for sc in KH["storage_classes"]:
     sy += 44
 S.text(spx[2] + 16, sy + 12, KH["storage_classes_other"], 11, MUTED, 400, mono=False)
 sy += 22
-for ic, lb, val in (("glyph-ssd", "SSD", "6× 2 TB · one per node"), ("glyph-ssd", "NVMe", "6× 1 TB · one per node")):
-    S.icon(ic, spx[2] + 16, sy + 2, 20)
-    S.text(spx[2] + 44, sy + 17, lb, 10, HWC, 700, ls=1.3)
-    S.text(spx[2] + 84, sy + 17, val, 12.5, TEXT, 500)
-    sy += 26
+# SSD and NVMe on one row (room for a third storage class)
+for k, (ic, lb, val) in enumerate((("glyph-ssd", "SSD", "6× 2 TB"), ("glyph-ssd", "NVMe", "6× 1 TB"))):
+    dx = k * (sw_ / 2 - 14)
+    S.icon(ic, spx[2] + 16 + dx, sy + 2, 20)
+    S.text(spx[2] + 44 + dx, sy + 17, lb, 10, HWC, 700, ls=1.3)
+    S.text(spx[2] + 84 + dx, sy + 17, val + " · one per node", 12.5, TEXT, 500)
+sy += 26
 kv(spx[2] + 16, sy + 16, "backup", KH["backups"], kw=56, size=12)
 
 # nodes
