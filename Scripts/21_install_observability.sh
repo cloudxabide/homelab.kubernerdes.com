@@ -11,6 +11,9 @@ set -euo pipefail
 #     (Scripts/10_install_rancher_manager.sh saves this automatically)
 #   - O11Y_LICENSE environment variable set (SUSE Observability license key)
 #     export O11Y_LICENSE=<your-license-key>
+#   - O11Y_AI (optional): assistant (default) | mcp | off. "assistant" needs
+#     O11Y_ANTHROPIC_API_KEY (stored as a Secret; reused on later runs). See
+#     the "AI Assistant + MCP server" section below.
 #   - O11Y_ADMIN_PASSWORD (optional): password for the UI 'admin' user,
 #     plaintext or a bcrypt hash. Unset = the chart generates a random one
 #     (printed in baseConfig_values.yaml) and a NEW one on every re-run.
@@ -320,6 +323,69 @@ helm template \
   suse-observability/suse-observability-values \
   --output-dir "${VALUES_DIR}"
 
+# ---------------------------------------------------------------------------
+# AI Assistant + MCP server (O11Y_AI, default "assistant")
+#   assistant  AI Assistant + MCP server (the assistant needs an LLM provider)
+#   mcp        MCP server only: no LLM, MCP clients (e.g. Claude Code) connect to
+#              https://${OBS_HOSTNAME}/mcp with a SUSE Observability token
+#   off        neither (set explicitly, so a re-run turns them off)
+# Provider: Anthropic. Only Bedrock and Anthropic are supported, and Bedrock
+# credentials are only documented via EKS IRSA, which RKE2 on Harvester lacks.
+# Key: O11Y_ANTHROPIC_API_KEY, stored in the Secret anthropic-api-key (key
+# ANTHROPIC_API_KEY) in the release namespace before helm runs; a re-run
+# without the variable reuses the existing Secret. The assistant calls
+# Anthropic's API from the cluster (needs internet egress) and costs money per
+# investigation. /mcp is routed by the chart's own router behind the UI
+# ingress, so no extra ingress. Docs:
+# https://documentation.suse.com/cloudnative/suse-observability/latest/en/advanced/ai-assistant.html
+# ---------------------------------------------------------------------------
+O11Y_AI="${O11Y_AI:-assistant}"
+O11Y_AI_SECRET="anthropic-api-key"
+AI_VALUES="${VALUES_DIR}/ai_values.yaml"
+case "${O11Y_AI}" in
+  assistant)
+    kubectl create namespace suse-observability --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    if [[ -n "${O11Y_ANTHROPIC_API_KEY:-}" ]]; then
+      # key via stdin, never on a command line
+      printf '%s' "${O11Y_ANTHROPIC_API_KEY}" | kubectl -n suse-observability create secret generic \
+        "${O11Y_AI_SECRET}" --from-file=ANTHROPIC_API_KEY=/dev/stdin --dry-run=client -o yaml \
+        | kubectl apply -f - >/dev/null
+      echo "==> AI Assistant: Anthropic key stored in secret ${O11Y_AI_SECRET}"
+    elif kubectl -n suse-observability get secret "${O11Y_AI_SECRET}" >/dev/null 2>&1; then
+      echo "==> AI Assistant: reusing existing secret ${O11Y_AI_SECRET}"
+    else
+      cat >&2 <<EOF
+ERROR: O11Y_AI=assistant (the default) needs an Anthropic API key. Either:
+         export O11Y_ANTHROPIC_API_KEY=<key>     # stored as secret ${O11Y_AI_SECRET}
+         O11Y_AI=mcp  ./21_install_observability.sh   # MCP server only, no LLM
+         O11Y_AI=off  ./21_install_observability.sh   # no AI features
+EOF
+      exit 1
+    fi
+    cat > "${AI_VALUES}" <<EOF
+ai:
+  assistant:
+    enabled: true
+    provider: anthropic
+    anthropic:
+      fromExternalSecret:
+        name: ${O11Y_AI_SECRET}
+        key: ANTHROPIC_API_KEY
+  mcp:
+    enabled: true
+EOF
+    ;;
+  mcp)
+    printf 'ai:\n  assistant:\n    enabled: false\n  mcp:\n    enabled: true\n' > "${AI_VALUES}"
+    echo "==> AI: MCP server only (no AI Assistant)"
+    ;;
+  off)
+    printf 'ai:\n  assistant:\n    enabled: false\n  mcp:\n    enabled: false\n' > "${AI_VALUES}"
+    echo "==> AI: off"
+    ;;
+  *) echo "ERROR: O11Y_AI must be assistant, mcp or off (got '${O11Y_AI}')" >&2; exit 1 ;;
+esac
+
 echo "==> Installing SUSE Observability..."
 helm upgrade --install suse-observability \
   suse-observability/suse-observability \
@@ -327,7 +393,8 @@ helm upgrade --install suse-observability \
   --create-namespace \
   --values "${VALUES_DIR}/suse-observability-values/templates/baseConfig_values.yaml" \
   --values "${VALUES_DIR}/suse-observability-values/templates/sizing_values.yaml" \
-  --values "${VALUES_DIR}/suse-observability-values/templates/affinity_values.yaml"
+  --values "${VALUES_DIR}/suse-observability-values/templates/affinity_values.yaml" \
+  --values "${AI_VALUES}"
 
 # Storage domains: the chart's PVCs become Harvester volumes in the VM
 # namespace; check they bound and landed in OBS_NODE_GEN. Not fatal.
@@ -427,5 +494,12 @@ echo " SUSE Observability deploying..."
 echo " URL:      https://${OBS_HOSTNAME}"
 echo " Password: ${ADMIN_PASS}"
 echo "========================================"
+if [[ "${O11Y_AI}" != "off" ]]; then
+  echo " AI:       ${O11Y_AI}$([[ "${O11Y_AI}" == "assistant" ]] && echo " (Anthropic; in the UI for users with execute-ai)")"
+  echo " MCP:      https://${OBS_HOSTNAME}/mcp"
+  echo "           header X-API-Token: <token from the UI's CLI page>, or"
+  echo "           header X-API-Key: <sts service-token create --name mcp --roles stackstate-k8s-troubleshooter>"
+  echo "========================================"
+fi
 echo
 echo "Next step: Scripts/30_deploy_apps.sh"
