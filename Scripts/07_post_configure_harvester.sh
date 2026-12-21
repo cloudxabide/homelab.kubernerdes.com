@@ -88,7 +88,8 @@ harvester_kubeconfig_use_le() {
                                | .server |= sub("^https://[^/]+"; $host))' <<< "${json}")
     [[ "$(jq -S . <<< "${json}")" == "$(jq -S . <<< "${fixed}")" ]] && continue
     cp -p "${f}" "${f}.bak-$(date +%Y%m%d%H%M%S)"
-    install -m 600 /dev/stdin "${f}" <<< "${fixed}"
+    # keep the file's mode and group (htdocs/kubernerdes.php reads ~/.kube via group www)
+    install -m "$(stat -c %a "${f}")" -g "$(stat -c %G "${f}")" /dev/stdin "${f}" <<< "${fixed}"
     echo "    ${f}: server -> https://${HARVESTER_HOSTNAME}, system CA store (backup kept)"
   done
 }

@@ -92,7 +92,9 @@ sed -i \
   -e "s|server:.*|server: https://${RANCHER_HOSTNAME}/k8s/clusters/${MGMT_CLUSTER_ID}|" \
   -e "s|certificate-authority-data:.*|insecure-skip-tls-verify: true|" \
   "${KUBECONFIG_OBS}"
-chmod 664 "${KUBECONFIG_OBS}"
+# 640: owner + group only. ~/.kube on nuc-00 is /srv/www/.kube, setgid group www
+# (Apache's group), so htdocs/kubernerdes.php can read it and nobody else can.
+chmod 0640 "${KUBECONFIG_OBS}"
 
 export KUBECONFIG="${KUBECONFIG_OBS}"
 echo "==> Observability cluster nodes:"

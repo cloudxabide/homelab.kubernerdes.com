@@ -98,7 +98,9 @@ if [[ "${RANCHER_LOCATION:-onprem}" == "aws" ]]; then
   sed -i -e "s/127.0.0.1/${RANCHER_VIP}/g" "${KUBECONFIG_FILE}"
 fi
 export KUBECONFIG="${KUBECONFIG_FILE}"
-chmod 0644 "$KUBECONFIG"
+# 640: owner + group only. ~/.kube on nuc-00 is /srv/www/.kube, setgid group www
+# (Apache's group), so htdocs/kubernerdes.php can read it and nobody else can.
+chmod 0640 "$KUBECONFIG"
 kubectl get nodes
 }
 

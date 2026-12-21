@@ -111,6 +111,20 @@ for SVC in http https dns dhcp tftp; do sudo firewall-cmd --permanent --zone=pub
 sudo firewall-cmd --reload
 sudo firewall-cmd --list-all
 
+# ---------------------------------------------------------------------------
+# Kubeconfigs: ~/.kube -> /srv/www/.kube, shared with htdocs/kubernerdes.php
+# The page runs kubectl as Apache (user wwwrun, group www) against every
+# *.kubeconfig there. Owner ${MYUSER}, group www, setgid so new files get
+# group www; the scripts write kubeconfigs 640, so only the owner and Apache
+# can read them. /srv/www/.kube is outside the DocumentRoot (/srv/www/htdocs).
+# ---------------------------------------------------------------------------
+sudo install -d -m 2750 -o "${MYUSER}" -g www /srv/www/.kube
+if [[ -L "${HOME}/.kube" || ! -e "${HOME}/.kube" ]]; then
+  ln -sfn /srv/www/.kube "${HOME}/.kube"
+else
+  echo "NOTE: ${HOME}/.kube is a real directory; move its kubeconfigs to /srv/www/.kube and link it" >&2
+fi
+
 echo
 echo "==> nuc-00 infra services (DNS/DHCP/TFTP/PXE-HTTP) installed."
 echo "    Next: render and deploy Files/nuc-00/srv/www/htdocs/harvester/harvester/ipxe-menu.tmpl"
