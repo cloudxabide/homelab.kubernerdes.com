@@ -26,3 +26,9 @@ kubectl -n longhorn-system get pods -l longhorn.io/component=instance-manager -o
      | (.metadata.annotations["k8s.v1.cni.cncf.io/network-status"] // "[]" | fromjson[])
      | select(.interface != "eth0") | "\($n)\t\(.interface)\t\(.ips | join(","))\t\(.name)"' | sort
 ```
+
+## Apps K8s Cluster
+2 - IPs and Load Balancers
+
+lb-apps-mgmt: harvesterhci.io/machineSetName vms-apps-apps-control-plane
+lb-apps: harvesterhci.io/machineSetName vms-apps-apps-worker-nodes
