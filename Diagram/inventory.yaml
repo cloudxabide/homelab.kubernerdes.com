@@ -218,8 +218,8 @@ harvester:
       what: "applications cluster"
       vip: "10.10.15.50"
       dns: "apps.prime"
-      k8s: "RKE2 v1.34.12"
-      vms: [{name: "apps-*", ip: "DHCP"}]
+      k8s: "RKE2 v1.34.13"
+      vms: [{name: "apps-control-plane-* ×3", ip: "DHCP"}, {name: "apps-worker-nodes-* ×3", ip: "DHCP"}]
       apps:
         - {icon: glyph-shield, name: "NeuVector 5.4.9",  note: "SUSE Security"}
         - {icon: glyph-nic, name: "*.apps.prime",     note: "sample workloads · ingress .51"}
@@ -281,8 +281,8 @@ kubernetes:
     - {dns: "harvester.prime", ip: "10.10.15.100", ports: "443 · 6443", backend: "Harvester LB ingress-expose → Harvester nodes", icon: harvester}
     - {dns: "rancher.prime",   ip: "10.10.15.30",  ports: "80 · 443 · 6443 · 9345", backend: "Harvester LB → rancher-0[1-3]", icon: rancher}
     - {dns: "observability.prime", ip: "10.10.15.40", ports: "443 · 6443 · 9345", backend: "planned · Harvester LB ? → observability-0[1-3]", icon: suse}
-    - {dns: "apps.prime",      ip: "10.10.15.50",  ports: "6443 · 9345", backend: "planned · Harvester LB ? → apps-* (API)", icon: kubernetes}
-    - {dns: "*.apps.prime",    ip: "10.10.15.51",  ports: "80 · 443", backend: "planned · Harvester LB (by hand) ? → ingress-nginx", icon: glyph-nic}
+    - {dns: "apps.prime",      ip: "10.10.15.50",  ports: "6443 · 9345", backend: "Harvester LB lb-apps-mgmt → apps-control-plane-* (API)", icon: kubernetes}
+    - {dns: "*.apps.prime",    ip: "10.10.15.51",  ports: "80 · 443", backend: "Harvester LB lb-apps → apps-worker-nodes-* (ingress)", icon: glyph-nic}
   trust:
     - {icon: letsencrypt, name: "Let's Encrypt wildcard", note: "*.prime · certbot + Route 53 DNS-01 on nuc-00 · deploy hook → Harvester, Rancher, Obs"}
     - {icon: vault,       name: "Vault PKI",              note: "homelab root CA · trusted by RKE2 nodes before install"}
@@ -315,11 +315,10 @@ kubernetes:
       ingress: "ingress-nginx · tls-observability-ingress"
       pvc_sc: "harvester CSI → gen13-3r (default)"
     apps:
-      status: planned
       provisioned: "by Rancher · Harvester node driver"
-      vm_size: "?"
-      vm_sc: "gen13-3r (image *-gen13-3r) · node affinity nuc-gen=gen13"
-      namespace: "?"
+      vm_size: "4 vCPU · 8 GiB · 40 GiB · 3 control-plane + 3 worker"
+      vm_sc: "control-plane: gen10 (nuc-gen=gen10) · worker-nodes: gen13 (nuc-gen=gen13, image *-gen13-3r)"
+      namespace: "vms-apps"
       ingress: "ingress-nginx · *.apps.prime"
       pvc_sc: "harvester CSI → gen13-3r (default)"
       extra_apps:

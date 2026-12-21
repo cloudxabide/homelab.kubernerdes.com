@@ -278,14 +278,29 @@ export OBS_NODE_03="${_OBS_IPS[2]:-}"
 unset _OBS_IPS
 
 # ---------------------------------------------------------------------------
-# RKE2 cluster — Applications (VM names: apps-<random>)
+# RKE2 cluster — Applications (provisioned by Rancher Manager, Harvester node driver)
+#   Machine pools (VM names apps-<pool>-<random>, namespace vms-apps):
+#     control-plane  3 × control-plane,etcd  node affinity nuc-gen=gen10
+#     worker-nodes   3 × worker              node affinity nuc-gen=gen13
+#   Two Harvester load balancers, each with its own single-IP pool:
+#     lb-apps-mgmt (ippool-apps-mgmt)  APPS_VIP          6443, 9345  apps.<env>
+#     lb-apps      (ippool-apps)       APPS_INGRESS_VIP  80, 443     *.apps.<env>
 # ---------------------------------------------------------------------------
+export APPS_RANCHER_CLUSTER_NAME="${APPS_RANCHER_CLUSTER_NAME:-apps}"
+export APPS_VM_NAMESPACE="vms-apps"
 export APPS_VIP="${IP_PREFIX}.50"
+export APPS_INGRESS_VIP="${IP_PREFIX}.51"
+export APPS_LB_MGMT="lb-apps-mgmt"
+export APPS_LB_INGRESS="lb-apps"
 export APPS_HOSTNAME="apps.${BASE_DOMAIN}"
-mapfile -t _APPS_IPS < <(harvester_vm_ips_by_prefix "apps-")
+mapfile -t _APPS_IPS < <(harvester_vm_ips_by_prefix "apps-control-plane-")
 export APPS_NODE_01="${_APPS_IPS[0]:-}"
 export APPS_NODE_02="${_APPS_IPS[1]:-}"
 export APPS_NODE_03="${_APPS_IPS[2]:-}"
+mapfile -t _APPS_IPS < <(harvester_vm_ips_by_prefix "apps-worker-nodes-")
+export APPS_WORKER_01="${_APPS_IPS[0]:-}"
+export APPS_WORKER_02="${_APPS_IPS[1]:-}"
+export APPS_WORKER_03="${_APPS_IPS[2]:-}"
 unset _APPS_IPS
 
 # ---------------------------------------------------------------------------
