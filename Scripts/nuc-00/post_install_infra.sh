@@ -31,7 +31,14 @@ if [[ "$(hostname -s)" != "nuc-00" ]]; then
 fi
 
 MYUSER=$(whoami)
-echo "${MYUSER} ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/${MYUSER}-nopasswd-all >/dev/null
+# nuc-00 is the admin host: every build script runs as ${MYUSER} through sudo,
+# so it keeps NOPASSWD ALL (unlike nuc-00-02's allow-list). Validate before
+# installing: a broken sudoers.d file locks sudo out entirely.
+_SUDOERS_TMP=$(mktemp)
+echo "${MYUSER} ALL=(ALL) NOPASSWD: ALL" > "${_SUDOERS_TMP}"
+sudo visudo -cqf "${_SUDOERS_TMP}"
+sudo install -m 0440 -o root -g root "${_SUDOERS_TMP}" "/etc/sudoers.d/${MYUSER}-sudo"
+rm -f "${_SUDOERS_TMP}"
 
 # ---------------------------------------------------------------------------
 # DNS + DHCP pattern (BIND + ISC dhcpd) + TFTP + Apache (PXE-HTTP)
