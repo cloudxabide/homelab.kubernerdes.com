@@ -119,6 +119,73 @@ sudo firewall-cmd --reload
 sudo firewall-cmd --list-all
 
 # ---------------------------------------------------------------------------
+# Admin CLI tools used by Scripts/ (and OpenTofu/aws). Pinned to the versions
+# on nuc-00 as of 2026-12-22; bump here, re-run, and only what changed is
+# reinstalled. No airgap tools (hauler, cosign, crane) on nuc-00, and no
+# Docker/Harbor (removed 2026-12-22; Harbor gets its own host).
+#   zypper:   kubectl (pkgs.k8s.io), tofu (OpenTofu repo), jq, unzip
+#   upstream: aws CLI v2, helm, yq -> /usr/local/bin
+# kubectl supports +/-1 minor of the cluster: clusters run 1.34 (apps,
+# observability) and 1.36 (Harvester, Rancher), so v1.35 would cover both.
+# ---------------------------------------------------------------------------
+KUBECTL_MINOR="${KUBECTL_MINOR:-v1.33}"
+AWSCLI_VERSION="${AWSCLI_VERSION:-2.38.4}"
+HELM_VERSION="${HELM_VERSION:-v3.20.1}"
+YQ_VERSION="${YQ_VERSION:-v4.30.1}"
+
+sudo tee /etc/zypp/repos.d/kubernetes.repo >/dev/null <<EOF
+[kubernetes]
+name=Kubernetes
+baseurl=https://pkgs.k8s.io/core:/stable:/${KUBECTL_MINOR}/rpm/
+enabled=1
+gpgcheck=1
+gpgkey=https://pkgs.k8s.io/core:/stable:/${KUBECTL_MINOR}/rpm/repodata/repomd.xml.key
+EOF
+sudo tee /etc/zypp/repos.d/opentofu.repo >/dev/null <<'EOF'
+[opentofu]
+name=opentofu
+baseurl=https://packages.opentofu.org/opentofu/tofu/rpm_any/rpm_any/$basearch
+repo_gpgcheck=1
+gpgcheck=1
+enabled=1
+gpgkey=https://get.opentofu.org/opentofu.gpg
+       https://packages.opentofu.org/opentofu/tofu/gpgkey
+sslverify=1
+sslcacert=/etc/pki/tls/certs/ca-bundle.crt
+metadata_expire=300
+EOF
+# zypper imports both repos' keys (OpenTofu also signs its metadata: repo_gpgcheck=1).
+# rpm may still print NOKEY for tofu packages: opentofu.gpg is a binary key that
+# rpm --import can't read. The signed repo metadata covers it.
+sudo zypper --non-interactive --gpg-auto-import-keys refresh kubernetes opentofu
+sudo zypper --non-interactive install kubectl tofu jq unzip
+
+_TOOLS_TMP=$(mktemp -d)
+if [[ "$(aws --version 2>/dev/null)" != aws-cli/${AWSCLI_VERSION}\ * ]]; then
+  echo "==> aws CLI ${AWSCLI_VERSION}"
+  curl -fsSL -o "${_TOOLS_TMP}/awscli.zip" \
+    "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${AWSCLI_VERSION}.zip"
+  unzip -q "${_TOOLS_TMP}/awscli.zip" -d "${_TOOLS_TMP}"
+  sudo "${_TOOLS_TMP}/aws/install" --update --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
+fi
+if ! helm version --template '{{.Version}}' 2>/dev/null | grep -qx "${HELM_VERSION}"; then
+  echo "==> helm ${HELM_VERSION}"
+  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" \
+    | tar -xz -C "${_TOOLS_TMP}" linux-amd64/helm
+  sudo install -m 0755 "${_TOOLS_TMP}/linux-amd64/helm" /usr/local/bin/helm
+fi
+if [[ "$(yq --version 2>/dev/null)" != *"version ${YQ_VERSION#v}" ]]; then
+  echo "==> yq ${YQ_VERSION}"
+  curl -fsSL -o "${_TOOLS_TMP}/yq" \
+    "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+  sudo install -m 0755 "${_TOOLS_TMP}/yq" /usr/local/bin/yq
+fi
+rm -rf "${_TOOLS_TMP}"
+for t in kubectl tofu jq yq aws helm; do
+  printf '    %-8s %s\n' "${t}" "$(command -v "${t}" || echo MISSING)"
+done
+
+# ---------------------------------------------------------------------------
 # Kubeconfigs: ~/.kube -> /srv/www/.kube, shared with htdocs/kubernerdes.php
 # The page runs kubectl as Apache (user wwwrun, group www) against every
 # *.kubeconfig there. Owner ${MYUSER}, group www, setgid so new files get
