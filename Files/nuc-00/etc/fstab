@@ -13,7 +13,6 @@ UUID=7e4f634a-316b-44fa-9321-72eb2f1eec25  /.snapshots             btrfs  subvol
 UUID=E9FC-7FF3                             /boot/efi               vfat   utf8                          0  2
 # Managed devices and directories follow...
 /dev/mapper/vg_data-lv_libvirt_images /data/var/lib/libvirt/images/ ext4 defaults 0 0
-/dev/mapper/vg_data-lv_harbor_data /data/harbor xfs defaults 0 0
 /dev/mapper/vg_data-lv_www /data/srv/www/ ext4 defaults 0 0
 # BIND Mounts
 /data/var/lib/libvirt/images/ /var/lib/libvirt/images/ none bind 0 0

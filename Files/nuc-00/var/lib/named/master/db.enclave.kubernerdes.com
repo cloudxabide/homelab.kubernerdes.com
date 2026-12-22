@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN enclave.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026121402 ; Serial
+            2026122201 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -46,5 +46,4 @@ nuc-06		IN	A	10.10.13.106
 ; Docs hosted at github pages
 docs.enclave.kubernerdes.com.   IN      CNAME   cloudxabide.github.io.
 
-; Harbor CNAME
-harbor.enclave.kubernerdes.com.	IN	CNAME nuc-00.enclave.kubernerdes.com.
+; Harbor: removed from nuc-00 2026-12-22 (future: its own VM, or snuc-01)

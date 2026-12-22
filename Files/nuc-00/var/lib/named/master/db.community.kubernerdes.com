@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN community.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026120301 ; Serial
+            2026122201 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -171,5 +171,4 @@ dhcp-254	 IN	 A	 10.10.14.254
 ; Docs hosted at github pages
 docs.community.kubernerdes.com.   IN      CNAME   cloudxabide.github.io.
 
-; Harbor CNAME
-harbor.community.kubernerdes.com.	IN	CNAME nuc-00.community.kubernerdes.com.
+; Harbor: removed from nuc-00 2026-12-22 (future: its own VM, or snuc-01)

@@ -289,7 +289,7 @@ kubernetes:
     - {icon: certmanager, name: "cert-manager v1.19.2",   note: "on rancher · no ClusterIssuer yet (Rancher uses the LE secret)"}
   registries:
     - {icon: suse,   name: "registry.rancher.com", note: "SUSE Prime registry · Rancher Prime charts + images"}
-    - {icon: harbor, name: "harbor.prime",         note: "Harbor · moving to its own node (not running on nuc-00)"}
+    - {icon: harbor, name: "harbor.prime",         note: "Harbor · removed from nuc-00 · future: own VM or snuc-01"}
   guests:   # per cluster in harvester.clusters, by name
     rancher:
       status: deployed

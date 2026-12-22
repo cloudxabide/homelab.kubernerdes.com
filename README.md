@@ -147,7 +147,7 @@ Network and hardware diagram (source and how to update it: [Diagram/](Diagram/RE
 │
 ├── Files/
 │   ├── nuc-00/                   # Admin host configs: BIND zones, dhcpd (+ dhcpd.d/ per env),
-│   │                             #   TFTP/iPXE + Harvester PXE configs, Harbor compose override
+│   │                             #   TFTP/iPXE + Harvester PXE configs
 │   ├── jarvis/                   # nginx vhost for Hermes
 │   └── CloudConfigurationTemplates/  # cloud-init YAML templates for VMs
 │
@@ -205,7 +205,7 @@ All IPs are derived from `${IP_PREFIX}` defined in `env.sh`.
 
 Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.51`
 
-Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt, Harbor in Docker Compose as `harbor.<env>`), snuc-01 (.11, alias mlm: SUSE Multi-Linux Manager on SLES 15 SP7), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
+Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt; no Docker), snuc-01 (.11, alias mlm: SUSE Multi-Linux Manager on SLES 15 SP7), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
 
 ### Other reserved ranges (keep these from overlapping)
 
@@ -214,7 +214,7 @@ Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.1
 | 172.16.0.0/23 | Home IoT VLAN |
 | 172.17.0.0/16 | Docker's default `docker0` bridge (every Docker host) — never use for a VPC |
 | 172.18.0.0/16 | prime AWS VPC |
-| 172.19.0.0/16 | Harbor's Docker network on nuc-00 (`Files/nuc-00/opt/harbor/docker-compose.override.yml`) |
+| 172.19.0.0/16 | Reserved for Harbor's Docker network (pin it on the future Harbor host; Docker would otherwise auto-pick 172.18, the prime VPC) |
 | 172.24.0.0/16 | community AWS VPC |
 | 192.168.128.0/24 | Harvester storage network |
 
