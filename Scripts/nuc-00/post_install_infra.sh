@@ -119,6 +119,18 @@ sudo firewall-cmd --reload
 sudo firewall-cmd --list-all
 
 # ---------------------------------------------------------------------------
+# Time: chrony as a plain client of the SUSE pool (chrony-pool-suse). The
+# stock config steps the clock at startup if it's off by more than 1 s
+# (makestep 1.0 3). nuc-00 is not the lab's time server on purpose (fewer
+# things depend on it); dhcpd hands out Cloudflare's anycast NTP instead
+# (option ntp-servers in Files/nuc-00/etc/dhcpd.conf). Until 2026-12-22 nuc-00
+# had no time sync and drifted about 4 minutes fast.
+# ---------------------------------------------------------------------------
+sudo zypper --non-interactive install chrony chrony-pool-suse
+sudo systemctl enable --now chronyd
+sudo chronyc -n waitsync 6 1 0 5 >/dev/null || echo "WARN: chrony not synced yet; check: chronyc sources" >&2
+
+# ---------------------------------------------------------------------------
 # Admin CLI tools used by Scripts/ (and OpenTofu/aws). Pinned to the versions
 # on nuc-00 as of 2026-12-22; bump here, re-run, and only what changed is
 # reinstalled. No airgap tools (hauler, cosign, crane) on nuc-00, and no
