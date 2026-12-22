@@ -1,7 +1,7 @@
 $TTL 86400 
 $ORIGIN homelab.kubernerdes.com. 
 @	IN SOA      nuc-00.homelab.kubernerdes.com.  root.kubernerdes.com. ( 
-            2026121902 ; Serial
+            2026122201 ; Serial
             86400      ; Refresh
             7200       ; Retry
             2419200    ; Expire
@@ -46,7 +46,8 @@ vision		IN	A	10.10.12.246
 blackmesa	IN	A	10.10.12.247
 wall-e		IN 	A	10.10.12.248
 wheatley-wifi	IN 	A	10.10.12.249
-jarvis		IN 	A	10.10.12.250
+jarvis		IN 	A	10.10.12.250	; Hermes Agent behind nginx (*.homelab wildcard)
+hermes		IN	CNAME	jarvis
 *.jarvis		IN 	A	10.10.12.250
 spark-e		IN 	A	10.10.12.251
 wheatley	IN 	A	10.10.12.252

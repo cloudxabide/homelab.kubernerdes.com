@@ -36,7 +36,7 @@ set -euo pipefail
 REPO_BASE="${REPO_BASE:-http://10.10.12.10/homelab.kubernerdes.com}"
 HERMES_USER="${HERMES_USER:-jradtke}"
 HERMES_UID="${HERMES_UID:-2025}"   # same UID as on the physical jarvis
-CERT_DIR=/etc/nginx/ssl/prime.kubernerdes.com
+CERT_DIR=/etc/nginx/ssl/homelab.kubernerdes.com
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root"; exit 1; }
 
@@ -89,7 +89,7 @@ curl -fsS -o /etc/nginx/vhosts.d/hermes.conf \
 install -d -m 0700 "$CERT_DIR"
 if [ ! -s "${CERT_DIR}/fullchain.pem" ]; then
   # placeholder so nginx starts; nuc-00's jarvis-cert-deploy replaces it
-  openssl req -x509 -nodes -newkey rsa:2048 -days 30 -subj "/CN=jarvis.prime.kubernerdes.com" \
+  openssl req -x509 -nodes -newkey rsa:2048 -days 30 -subj "/CN=jarvis.homelab.kubernerdes.com" \
     -keyout "${CERT_DIR}/privkey.pem" -out "${CERT_DIR}/fullchain.pem" 2>/dev/null
   chmod 0600 "${CERT_DIR}/privkey.pem"
 fi

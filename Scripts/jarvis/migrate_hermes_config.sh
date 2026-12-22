@@ -81,7 +81,7 @@ cat <<EOF
        sudo dhcpd -t -cf /etc/dhcpd.conf && sudo systemctl restart dhcpd
   3. Move the VM onto .250:           sudo virsh reboot jarvis
   4. Forget the old host key, then push the cert (the hook uses accept-new):
-       ssh-keygen -R 10.10.12.250; ssh-keygen -R jarvis.prime.kubernerdes.com
-       sudo /etc/letsencrypt/renewal-hooks/deploy/jarvis-cert-deploy prime.kubernerdes.com
-  5. Check:  curl -sI https://hermes.prime.kubernerdes.com | head -1   and a Slack message.
+       ssh-keygen -R 10.10.12.250; ssh-keygen -R jarvis.homelab.kubernerdes.com
+       sudo /etc/letsencrypt/renewal-hooks/deploy/jarvis-cert-deploy homelab.kubernerdes.com
+  5. Check:  curl -sI https://hermes.homelab.kubernerdes.com | head -1   and a Slack message.
 EOF
