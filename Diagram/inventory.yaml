@@ -32,7 +32,7 @@ internet:
   cloud_services:
     - {icon: suse,      name: "SUSE Prime registry", note: "registry.rancher.com · Rancher Prime charts + images"}
     - {icon: github-l,    name: "GitHub Pages",        note: "docs.homelab.{domain} · docusaurus guide"}
-    - {icon: letsencrypt, name: "Let's Encrypt",     note: "certs · DNS-01 via Route 53 for rancher-aws"}
+    - {icon: letsencrypt, name: "Let's Encrypt",     note: "certbot on nuc-00 (Route 53 DNS-01) · *.homelab · *.prime"}
 
 # AWS side (OpenTofu/aws, Scripts/awsctl): reached over Tailscale
 aws:
@@ -173,7 +173,7 @@ nuc00:
     - {icon: glyph-nic, name: "librenms",  ip: ".12", note: "LibreNMS (SNMP monitoring) · SLES 16 VM"}
     - {icon: glyph-gpu, name: "litellm",   ip: ".13", note: "LiteLLM proxy · SL-Micro VM "}
     - {icon: tailscale, name: "ts-onprem", ip: ".14", note: "Tailscale subnet router ⇄ AWS"}
-    - {icon: suse, name: "jarvis", ip: ".250", note: "Hermes Agent (nginx HTTPS) · SLES 16 VM"}
+    - {icon: suse, name: "jarvis", ip: ".250", note: "Hermes Agent · *.homelab · SLES 16"}
 
 # Harvester cluster "prime": all six NUCs. IPs: mgmt in 10.10.15.0/24, KVMs in 10.10.12.0/24
 harvester:
