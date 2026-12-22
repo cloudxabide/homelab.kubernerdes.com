@@ -205,7 +205,7 @@ All IPs are derived from `${IP_PREFIX}` defined in `env.sh`.
 
 Wildcard DNS: `*.apps.${ENVIRONMENT}.kubernerdes.com` → `${IP_PREFIX}.51`
 
-Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt; no Docker), snuc-01 (.11, alias mlm: SUSE Multi-Linux Manager on SLES 15 SP7), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
+Homelab (`10.10.12.0/24`) infra hosts: nuc-00-02 (.9, DNS secondary + SSH bastion with Fail2Ban), nuc-00 (.10, admin host: BIND, dhcpd, PXE, Apache, libvirt; no Docker), snuc-01 (.11, alias mlm: SUSE Multi-Linux Manager on SLES 15 SP7), librenms (.12), litellm (.13), ts-onprem (.14), NanoKVMs nuc-0[1-6]-kvm (.111-.116), jarvis (.250).
 
 ### Other reserved ranges (keep these from overlapping)
 
