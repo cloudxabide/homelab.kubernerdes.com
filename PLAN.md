@@ -77,7 +77,7 @@ Controlled by `RANCHER_LOCATION` / `OBS_LOCATION` = `onprem|aws` (Scripts/env.sh
 - [ ] **VM backups, off-site (revisit later):** S3 Standard, about $1–2/month for current + previous copy. Bucket versioning plus a lifecycle rule keeping 1 noncurrent version. Push from TrueNAS Cloud Sync so nuc-00 needs no AWS credentials. Encrypt client-side, since the images hold Hermes/Slack tokens and host keys.
 - [ ] **apps cluster (Rancher, Edit Config):** uncheck Worker on the `control-plane` pool, and set the `worker-nodes` pool image to `sl-micro-x86-64-6-2-base-qcow-gm-gen13-3r`. Today the worker disks are on gen10 (`harvester-storage-where` flags them). Both changes replace VMs.
 - [ ] **kubectl version skew:** nuc-00 has kubectl 1.33, the clusters run 1.34 and 1.36. Set `KUBECTL_MINOR=v1.35` in `post_install_infra.sh` and re-run that section.
-- [ ] **~/.hauler on nuc-00:** `credentials` is world-readable (644). Delete it or chmod 600. Keep or drop the image lists and manifests (useful for enclave?).
+- [x] **~/.hauler on nuc-00:** `credentials` (RGS, no longer used) removed 2026-12-22. The image lists and manifests are still there; drop them whenever.
 - [ ] **More homelab hosts on the *.homelab cert:** mlm (snuc-01) and librenms. Add a `<host>-cert-deploy` hook and list it in `homelab_cert_issue.sh`.
 - [ ] **Cockpit on jarvis (:9090)** still uses its self-signed cert. Optionally have `jarvis-cert-deploy` copy the homelab cert to `/etc/cockpit/ws-certs.d/`.
 - [ ] **Landing page (`index.html`):** "Hermes Dashboard" and "Hermes by Jarvis" open the same Hermes login. Several enclave links point at an environment that isn't built.
