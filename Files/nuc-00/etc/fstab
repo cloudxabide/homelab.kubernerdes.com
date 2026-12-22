@@ -18,5 +18,4 @@ UUID=E9FC-7FF3                             /boot/efi               vfat   utf8  
 /data/var/lib/libvirt/images/ /var/lib/libvirt/images/ none bind 0 0
 /data/srv/www/ /srv/www none bind 0 0
 # ISO Mounts follow... (after the /srv/www bind mount they live under)
-/srv/www/htdocs/images/openSUSE-Leap-15.6-DVD-x86_64-Media.iso /srv/www/htdocs/OS/openSUSE-Leap-15.6-DVD-x86_64-Media iso9660 ro,nofail 0 0
 /srv/www/htdocs/images/SLE-15-SP7-Full-x86_64-GM-Media1.iso /srv/www/htdocs/OS/SLE-15-SP7-Full-x86_64-GM-Media1 iso9660 ro,nofail 0 0
