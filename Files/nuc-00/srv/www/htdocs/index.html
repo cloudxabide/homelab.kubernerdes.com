@@ -1,0 +1,149 @@
+<!doctype html>
+<HTML LANG="en">
+<HEAD>
+<TITLE>Kubernerdes Lab - Kubernetes Homelab | &#169 2022 LinuxRevolution</TITLE>
+<LINK REL="stylesheet" HREF="./styles.css" TYPE="text/css">
+</HEAD>
+
+<BODY>
+<div class="content">
+
+<H1>Kubernerdes Lab - Kubernetes Homelab</H1>
+
+<TABLE width=800 border=1 bgcolor=f9f9f9>
+<TH colspan=2 align=center>Cloud-Native Infrastructure</TH>
+<TR>
+  <TD colspan=2>
+    <H3 colspan=2>Management UIs</H3>
+    <TR>
+      <TD>
+        <H3>Prime</H3>
+        <A HREF="https://harvester.prime.kubernerdes.com" target="prime-harvester">Harvester Dashboard - Prime</A></BR>
+        <A HREF="https://10.10.15.100" target="harvester-edge">Harvester Dashboard - Prime (by IP address)</A></BR>
+        <A HREF="https://rancher.prime.kubernerdes.com" target="rancher">Rancher Manager Console - OnPrem</A></BR>
+        <A HREF="https://rancher-aws.prime.kubernerdes.com" target="rancher-aws">Rancher Manager Console - AWS</A></BR>
+        <A HREF="https://observability.prime.kubernerdes.com/#/welcome" target="observability">RGS Observability (Stackstate)</A></BR>
+        <A HREF="https://neuvector.applications.enclave.kubernerdes.com" target="neuvector">RGS Security (NeuVector)</A></BR>
+      </TD>
+      <TD>
+        <H3>Enclave</H3>
+        <A HREF="https://harvester.enclave.kubernerdes.com" target="harvester">Harvester Dashboard - Enclave</A></BR>
+        <A HREF="https://10.10.13.100" target="harvester-edge">Harvester Dashboard - Enclave (by IP address)</A></BR>
+        <A HREF="https://rancher.enclave.kubernerdes.com" target="rancher">Rancher Manager Console</A></BR>
+        <A HREF="https://observability.enclave.kubernerdes.com/#/welcome" target="observability">RGS Observability (Stackstate)</A></BR>
+        <A HREF="https://neuvector.applications.enclave.kubernerdes.com" target="neuvector">RGS Security (NeuVector)</A></BR>
+      </TD>
+    </TR>
+  </TD>
+</TR>
+</TABLE>
+
+<TABLE width=800 border=1 bgcolor=f9f9f9>
+<TH colspan=2 align=center>Supporting Infrastructure</TH>
+<TR>
+  <TD colspan=2>
+    <H3>Infrastructure Dashboards - Common</H3>
+    <tr>
+      <td>
+        <A HREF="./kubernerdes.php" target=enclave>Homelab K8s endpoints</A><BR>
+        <A HREF="http://10.10.12.93:9000/stats" target=haproxy>HAProxy Dashboard - Homelab</A><BR>
+        <A HREF="http://librenms.homelab.kubernerdes.com" target=enclave>LibreNMS</A><BR>
+      </td>
+      <td>
+        <A HREF="http://10.10.12.10/OS/">OS Installation Source</A> <BR>
+        <A HREF="http://10.10.12.10/homelab.kubernerdes.com/" target="gitsome">Git Repo - Local Copy</A> <BR>
+        <A HREF="http://10.10.12.10/harvester/harvester/">Harvester Configuration Source</A> <BR>
+        <A HREF="http://10.10.12.10/images/" target="images">Images repository </A> <BR>
+      </TD>
+    </TR>
+  </TD>
+</TR>
+</TABLE>
+
+<TABLE width=800 border=1 bgcolor=f9f9f9>
+<TH COLSPAN=3>Hosted Applications and References</TH>
+<TR>
+  <TD>
+    <H3>Kubernerdes Project Links</H3>
+    <A HREF="https://www.kubernerdes.com/" target="newz">Homepage (SSL Enabled)</A> <BR>
+    <A HREF="https://docs.homelab.kubernerdes.com/docs/getting-started" target="modocs">Homelab Docs</A><BR>  
+    <A HREF="https://github.com/cloudxabide/homelab.kubernerdes.com" target="newyz">Git Repo for the Homelab</A> <BR>
+    <A HREF="https://github.com/jradtke-suse/SUSE_AI-Dell_9520" target="suse-ai-repo">Git Repo for SUSE AI on Dell</A><BR>
+  </TD>
+  <TD>
+    <H3>Hosted Applications</H3>
+      <A HREF="http://hexgl.applications.enclave.kubernerdes.com/">HexGL Video Game (Demo App)</A><BR>
+      <A HREF="http://10.10.12.10/Videos">Demo Videos</A><BR>
+  </TD>
+  <TD>
+    <H3>AI Endpoints</H3>
+    <A HREF="https://hermes.homelab.kubernerdes.com" target="hermes">Hermes Dashboard</A><BR>
+      <A HREF="https://jarvis.homelab.kubernerdes.com" target="jarvis-webui">jarvis Open WebUI</A><BR>
+      <A HREF="https://litellm.homelab.kubernerdes.com/ui/" target="litellm">LiteLLM Admin UI</A><BR>
+      <A HREF="https://litellm.homelab.kubernerdes.com/" target="litellm-api">LiteLLM API (OpenAI-compatible, /v1)</A><BR>
+  </TD>
+</TR>
+</TABLE>
+
+<TABLE width=800 border=1 bgcolor=f9f9f9>
+<TH colspan=3>Infrastructure</TH>
+<TR>
+  <TD colspan=2>
+    <H3>Compute Node Administration</H3>
+  </TD>
+  <TD>
+    <H3>System Hardware Administration</H3>
+  </TD>
+</TR>
+
+<TR>
+  <TD align=center>
+    <A HREF="http://10.10.12.111/#/" target="nuc-01-kvm">NUC-01 - KVM</A><BR>
+    <A HREF="http://10.10.12.112/#/" target="nuc-02-kvm">NUC-02 - KVM</A><BR>
+    <A HREF="http://10.10.12.113/#/" target="nuc-03-kvm">NUC-03 - KVM</A><BR>
+    <HR width=70 align=center>
+    <A HREF="http://glkvm.homelab.kubernerdes.com" target="glkvm">GLKVM <BR>(likely plugged in to DGX)</A><BR>
+  </TD>
+  <TD align=center>
+    <A HREF="http://10.10.12.114/#/" target="nuc-04-kvm">NUC-04 - KVM</A><BR>
+    <A HREF="http://10.10.12.115/#/" target="nuc-05-kvm">NUC-05 - KVM</A><BR>
+    <A HREF="http://10.10.12.116/#/" target="nuc-06-kvm">NUC-06 - KVM</A><BR>
+    <HR width=70 align=center>
+    <A HREF="http://10.10.12.121/" target="snuc-01-bmc">SNUC-01 - BMC</A><BR>
+  </TD>
+  <TD>
+    <A HREF="https://10.10.12.1:443/" target="firewall">Sophos User Portal</A> <BR>
+    <A HREF="https://10.10.12.1:4444/" target="firewall">Sophos Admin Console</A> <BR>
+    <A HREF="https://10.10.12.2" target="newe">Cisco Switch Login SG300-28 </A> <BR>
+    <A HREF="http://192.168.0.7/ui/dashboard" target="true-nads">TrueNAS Core - truenas_admin (internal network FYI)</A><BR>
+  </TD>
+</TR>
+</TABLE>
+
+<TABLE width=800 border=1 bgcolor=#f9f9f9>
+<TH colspan=2>Vendor Links</TH>
+<TR>
+  <TD>
+    <A HREF="https://rancherfederal.github.io/carbide-docs/docs/intro">Rancher Carbide Docs</A><BR>
+    <A HREF="https://portal.ranchercarbide.dev/product">Rancher Carbide Portal</A><BR>
+    <A HREF="https://docs.hauler.dev/docs/intro">Hauler Docs</A><BR>
+  </TD>
+  <TD>
+    <A HREF="https://documentation.suse.com/">SUSE Documentation </A> <BR>
+    <A HREF="https://apps.rancher.io/" target="appco">SUSE Application Collection (AppCo)</A> <BR>
+    <A HREF="https://play.stackstate.com/#/welcome" target="stackstate">SUSE Observability (StackState) - Demo (Play.stackstate.com)</A></BR>
+  </TD>
+</TR>
+</TABLE>
+
+<TABLE width=800 border=1 bgcolor=#f9f9f9>
+<TH colspan=2>Infra Views</TH>
+<TR><TD>
+                <A HREF="./Images/EnclaveNodeOverview.png" target="lab"> <IMG SRC="./Images/EnclaveNodeOverview.png" width=600> </A>  <BR>
+</TD></TR>
+</TABLE>
+
+
+</BODY>
+</HTML>
+
